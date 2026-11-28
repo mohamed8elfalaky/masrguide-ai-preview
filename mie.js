@@ -468,7 +468,25 @@
     if (ent.origin) state.origin = ent.origin;
     if (ent.people) state.people = ent.people;
     if (ent.budget) state.budget = ent.budget;
+    // ---- multi-turn memory: carry city, days and the last place across turns when this message has none of its own
+    var nt = ' ' + norm(text) + ' ';
+    if (/ (طقس|الجو|جو|مطر|هتمطر|بتمطر|ممطر|حراره|الحراره|درجه الحراره|weather|rain|raining|temperature|hot|cold|humid) /.test(nt) && !/ (ارخص|اغلي|cheaper) /.test(nt)) intent = 'weather';
+    if (/(احجز|حجز|book|reserve|reservation)/.test(norm(text)) && /(تذكر|فندق|طاول|رحل|سفاري|tour|ticket|hotel|table|safari|guide|قطر|train|cruise|نيل)/.test(norm(text))) intent = 'booking';
+    if (/ (اتفسح|نتفسح|نتفسحو|تفسح|اتنزه|نتنزه) /.test(nt) && !ent.places.length && !/(plan_trip)/.test(intent) && !/ (احجز|ازاي|اكل|مطعم) /.test(nt)) intent = 'plan_trip';
+    if (/(what can you do|what do you do|ايه اللي تقدر|تقدر تعمل ايه|انت بتعمل ايه|بتعمل ايه)/.test(norm(text)) && !ent.places.length) intent = 'greet_help';
+    if (/(غطس|غوص|diving|snorkel|رحلات نيليه|رحله نيليه|فلوكه|felucca|nile cruise|منطاد|balloon|رياضات مائيه|water sports|جت سكي)/.test(norm(text)) && !/(احجز|book)/.test(norm(text)) && /^(other|weather|discover|plan_trip|food|place_info)$/.test(intent)) intent = 'activities';
+    if (/^(other|greet_help)$/.test(intent) && (ent.people || ent.budget || ent.days) && state.plan && !ent.places.length) intent = 'plan_trip';
+    var memo = [];
+    if (!ent.places.length && state.lastPlace && /^(food|place_info|get_there|nearby_help|booking)$/.test(intent) && !ent.govs.length) { ent.places = [{ id: state.lastPlace }]; memo.push('place'); }
+    if (!ent.govs.length && !ent.cities.length && state.gov && /^(discover|activities|plan_trip|food|weather|booking|compare)$/.test(intent) && !ent.places.length) { ent.govs = [state.gov]; memo.push('gov'); }
+    if (!ent.days && state.days && intent === 'plan_trip') { ent.days = state.days; memo.push('days'); }
+    if (ent.govs.length === 1) state.gov = ent.govs[0];
+    if (ent.days) state.days = ent.days;
+    if (ent.places.length) state.lastPlace = ent.places[0].id;
+    var asAct = false;
+    if (intent === 'activities') { if (!ent.cats.length) ent.cats = ['safari', 'entertainment', 'sports']; intent = 'discover'; asAct = true; }
     var res = { intent: intent, p: cl.p, entities: ent, lang: lang, calls: calls };
+    if (asAct) res.activities = true;
     function say(a, e) { reply = ar ? a : e; }
     switch (intent) {
       case 'plan_trip': {
@@ -499,6 +517,7 @@
       }
       case 'discover': {
         var ps = this.searchPlaces({ gov: ent.govs, city: ent.cities, cats: ent.cats, limit: 5, hidden: ent.mods.hidden, free: ent.mods.free, maxPrice: ent.mods.free ? 0 : null, q: ent.cats.length || ent.govs.length ? null : text });
+        if (ent.govs.length) ps = ps.filter(function (p) { return ent.govs.indexOf(p.gov) >= 0; });
         calls.push({ tool: 'search_places', args: { gov: ent.govs, cats: ent.cats } }); res.places = ps;
         if (!ps.length) { say('ملقتش أماكن بالمواصفات دي في الداتا بتاعتي.', 'I found no places matching that in my data.'); break; }
         reply = (ar ? 'أحسن ' + ps.length + ' أماكن' + (ent.govs.length ? ' في ' + ent.govs.map(function (g) { return self.gn(g, 'ar'); }).join(' و') : '') + (ent.cats.length ? ' (' + ent.cats.map(function (c) { return CAT_NAMES[c].ar; }).join('، ') + ')' : '') + ':\n' : 'Top ' + ps.length + ' places' + (ent.govs.length ? ' in ' + ent.govs.map(function (g) { return self.gn(g, 'en'); }).join(' & ') : '') + ':\n') +
@@ -516,6 +535,7 @@
       }
       case 'get_there': {
         var target = ent.places.length ? this.byId[ent.places[0].id] : null; var og = state.origin || (ent.origin) || null;
+        if (!target && ent.govs.length) { var tg = this.searchPlaces({ gov: [ent.govs[ent.govs.length - 1]], limit: 1 })[0]; if (tg) { target = tg; state.lastPlace = tg.id; calls.push({ tool: 'top_place_in_gov', args: [tg.gov] }); if (ent.govs.length > 1 && !state.origin) state.origin = { gov: ent.govs[0] }; } }
         if (!target) { say('إنت عايز تروح فين بالظبط؟ اكتب اسم المكان.', 'Which place do you want to get to?'); break; }
         var ogov = og ? og.gov : null, assumed = false; if (!ogov) { ogov = ent.govs[0] && ent.govs[0] !== target.gov ? ent.govs[0] : 'cairo'; assumed = true; }
         var a = this.access(target.id, ogov, og && og.city); calls.push({ tool: 'access', args: [target.id, ogov] }); res.access = a;
@@ -546,6 +566,19 @@
         if (!list.length) { say('مفيش مطاعم متسجلة قريبة من ' + this.nm(tp, 'ar') + ' في الداتا ' + TAG.ar.u, 'No restaurants are mapped near ' + this.nm(tp, 'en') + ' ' + TAG.en.u); break; }
         reply = (miss ? (ar ? 'مفيش النوع ده قريب من ' + this.nm(tp, 'ar') + '، دي أقرب مطاعم موجودة:\n' : 'That cuisine is not mapped near ' + this.nm(tp, 'en') + '; nearest restaurants instead:\n') : (ar ? 'مطاعم قريبة من ' + this.nm(tp, 'ar') + ':\n' : 'Restaurants near ' + this.nm(tp, 'en') + ':\n')) +
           list.map(function (r) { return '• ' + ((r.n && (r.n[lang] || r.n.en)) || '?') + (r.c ? ' (' + r.c.slice(0, 3).join('/') + ')' : '') + ' – ' + r.m + (ar ? ' م' : ' m'); }).join('\n') + '\n' + (ar ? 'السعر والمواعيد: ' + TAG.ar.u + ' (مفيش مصدر مجاني)' : 'Prices and hours: ' + TAG.en.u + ' (no free source)'); break;
+      }
+      case 'booking': {
+        var bp = ent.places.length ? this.byId[ent.places[0].id] : null;
+        var head = ar ? 'أنا مش بعمل حجوزات ومعنديش ربط بأي موقع حجز أو دفع، فمقدرش أحجزلك بنفسي. ' : 'I cannot book or pay for anything; I have no booking or payment connection. ';
+        var lines2 = [head];
+        if (bp) { var bpi = this.priceInfo(bp); calls.push({ tool: 'get_place', args: [bp.id] });
+          lines2.push((ar ? 'اللي عندي عن ' + this.nm(bp, 'ar') + ' من الداتا:\n• التذكرة: ' : 'What I have on ' + this.nm(bp, 'en') + ':\n• Ticket: ') + (bpi.v != null ? fmt(bpi.v) + (ar ? ' جنيه ' : ' EGP ') + TAG[lang].v : TAG[lang].u));
+          lines2.push((ar ? '• المواعيد: ' : '• Hours: ') + ((bp.hours && (bp.hours[lang] || bp.hours.en || bp.hours.ar)) ? (bp.hours[lang] || bp.hours.en || bp.hours.ar) + ' ' + TAG[lang].v : TAG[lang].u));
+          lines2.push(ar ? 'غالبا التذاكر بتتشرى من شباك المكان أو موقعه الرسمي؛ مفيش لينك رسمي متأكد منه عندي ' + TAG.ar.u : 'Tickets are usually bought at the site gate or its official website; I have no verified official link ' + TAG.en.u);
+        } else {
+          lines2.push(ar ? 'الفنادق والطيران والقطر والطاولات: مفيش عندي داتا أسعار ولا إتاحة ' + TAG.ar.u + '. ممكن أساعدك تخطط الرحلة وتعرف المواعيد وسعر التذكرة لو معروف، والحجز نفسه من الموقع أو التطبيق الرسمي.' : 'Hotels, flights, trains and tables: I have no price or availability data ' + TAG.en.u + '. I can help plan the trip and show ticket prices and hours where known; the booking itself is done on the official site or app.');
+        }
+        reply = lines2.join('\n'); break;
       }
       case 'place_info': {
         if (!ent.places.length) { say('تقصد أنهي مكان؟', 'Which place do you mean?'); break; }
