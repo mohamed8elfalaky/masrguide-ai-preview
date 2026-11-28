@@ -22,7 +22,7 @@ form button{background:#6b4423;color:#fff;border:0;border-radius:20px;padding:0 
 var log=document.getElementById('log'),q=document.getElementById('q'),chips=document.getElementById('chips');
 function add(t,c,meta){var d=document.createElement('div');d.className='m '+c;d.textContent=t;if(meta){var m=document.createElement('div');m.className='meta';m.textContent=meta;d.appendChild(m)}log.appendChild(d);log.scrollTop=log.scrollHeight}
 add('بحمّل الداتا والموديل...','b');
-var data,model;try{async function J(p,n){var t='';for(var i=0;i<n;i++){t+=await (await fetch(p+'.'+(i<10?'0':'')+i+'.txt')).text()}return JSON.parse(t)};var r=[await J('d',9),await J('m',7)];data=r[0];model=r[1]}catch(e){add('مقدرتش أحمّل الداتا: '+e,'b');return}
+var data,model;try{async function J(p,n){var t='';for(var i=0;i<n;i++){t+=(await (await fetch(p+'.'+(i<10?'0':'')+i+'.txt?v=2')).text()).replace(/\n$/,'')}return JSON.parse(t)};var r=[await J('d',9),await J('m',7)];data=r[0];model=r[1]}catch(e){add('مقدرتش أحمّل الداتا: '+e,'b');return}
 var E=new MIE.Engine(data,model),st=E.newState();window.__E=E;window.__st=st;log.innerHTML='';
 add('أهلا! أنا النسخة التجريبية من مساعد مصر جايد. جرب مثلا: "عندي 3000 جنيه ويومين، خططلي رحلة أنا وصحابي" أو "ازاي اروح الاهرامات من الزقازيق".','b');
 ['عندي 3000 جنيه ويومين رتبلي خروجة انا واصحابي','عايز اماكن تاريخية في الاسكندرية','قارن بين سيوة والفيوم لرحلة 3 ايام','ازاي اروح الاهرامات من الزقازيق','اكل ايه جنب الاهرامات','خلي اليوم التاني ارخص','plan 2 days in Luxor 4000 EGP'].forEach(function(t){var b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=function(){send(t)};chips.appendChild(b)});
