@@ -458,6 +458,13 @@
     var ar = lang === 'ar';
     // rule overrides on top of the trained classifier: follow-ups on an existing plan
     if (state.plan && (ent.mods.cheaper || ent.dayIdx) && /edit|plan|other|budget/.test(intent)) intent = 'edit_plan';
+    // open outing request: if we asked for missing details last turn, merge the answer and plan
+    var usedPend = false;
+    if (state.pend && (ent.govs.length || ent.cities.length || ent.days || ent.budget || ent.people)) {
+      intent = 'plan_trip'; usedPend = true;
+      ent.cats = (ent.cats && ent.cats.length) ? ent.cats : (state.pend.cats || []);
+      state.pend = null;
+    }
     if (ent.origin) state.origin = ent.origin;
     if (ent.people) state.people = ent.people;
     if (ent.budget) state.budget = ent.budget;
@@ -465,6 +472,11 @@
     function say(a, e) { reply = ar ? a : e; }
     switch (intent) {
       case 'plan_trip': {
+        if (!usedPend && !ent.govs.length && !ent.cities.length && !ent.places.length && !ent.budget && !state.budget && !ent.days) {
+          state.pend = { cats: ent.cats || [] };
+          say('تمام، عايز أظبطلك خروجة حلوة. قولي بس: في أنهي مدينة أو محافظة؟ كام يوم؟ ميزانيتك كام تقريبا؟ وانتو كام واحد؟ (تقدر تجاوب على اللي تعرفه والباقي هختاره أنا من الداتا وأقولك).', 'Sure, let me set up an outing. Tell me: which city or governorate? How many days? Roughly what budget? How many people? Answer what you know and I will pick the rest from the data and tell you.');
+          break;
+        }
         var o = { govs: ent.govs, cities: ent.cities, days: ent.days || 1, budget: state.budget, people: state.people || ent.people, cats: ent.cats, origin: state.origin, cuisine: ent.cuisine, meals: ent.meals, mods: ent.mods };
         if (ent.places.length && !ent.govs.length) { var pp = self.byId[ent.places[0].id]; o.govs = [pp.gov]; calls.push({ tool: 'place_gov', id: pp.id }); }
         var plan = this.planTrip(o); calls.push({ tool: 'plan_trip', args: { govs: plan.govs, days: o.days, cats: o.cats } });
