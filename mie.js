@@ -207,7 +207,8 @@
     for (c = 0; c < C; c++) { z[c] = m.b[c]; var row = m.W[c]; for (k in f) { var v = row[k]; if (v) z[c] += v * f[k]; } }
     var mx = Math.max.apply(null, z), sum = 0; for (c = 0; c < C; c++) { z[c] = Math.exp(z[c] - mx); sum += z[c]; }
     var best = 0; for (c = 0; c < C; c++) { z[c] /= sum; if (z[c] > z[best]) best = c; }
-    return { intent: m.classes[best], p: z[best] };
+    var sec = -1; for (c = 0; c < C; c++) { if (c !== best && (sec < 0 || z[c] > z[sec])) sec = c; }
+    return { intent: m.classes[best], p: z[best], alt: sec >= 0 ? m.classes[sec] : null, altP: sec >= 0 ? z[sec] : 0 };
   };
 
   /* ---------- tools ---------- */
@@ -459,6 +460,7 @@
     state = state || this.newState();
     var lang = this.detectLang(text), ent = this.extract(text), cl = this.classify(ent.masked), intent = cl.p < 0.35 ? 'other' : cl.intent, self = this, calls = [], reply = '';
     var ar = lang === 'ar';
+    var intent0 = intent;
     // rule overrides on top of the trained classifier: follow-ups on an existing plan
     if (state.plan && (ent.mods.cheaper || ent.dayIdx) && /edit|plan|other|budget/.test(intent)) intent = 'edit_plan';
     // open outing request: if we asked for missing details last turn, merge the answer and plan
@@ -504,6 +506,25 @@
     if (ent.places.length) state.lastPlace = ent.places[0].id;
     var asAct = false;
     if (intent === 'activities') { if (!ent.cats.length) ent.cats = ['safari', 'entertainment', 'sports']; intent = 'discover'; asAct = true; }
+    // ---- deliberate step: confidence gate + second-pass slot check. Prefer a short question over a wrong answer.
+    var TH = (typeof process !== 'undefined' && process.env && process.env.MIE_TH) ? parseFloat(process.env.MIE_TH) : 0.6;
+    var LBL = { discover: ['اقتراحات أماكن', 'place suggestions'], plan_trip: ['خطة رحلة', 'a trip plan'], get_there: ['طريقة الوصول', 'how to get there'], food: ['أكل ومطاعم', 'food and restaurants'], weather: ['الطقس', 'weather'], place_info: ['معلومات عن مكان', 'info about a place'], compare: ['مقارنة', 'a comparison'], budget: ['الميزانية', 'budget'], edit_plan: ['تعديل الخطة', 'editing the plan'], booking: ['الحجز', 'booking'], nearby_help: ['خدمات قريبة', 'nearby services'], activities: ['أنشطة', 'activities'] };
+    var ruleSet = intent !== intent0;
+    var needSlot = null;
+    if (!ruleSet && !usedPend && !state.pendOrigin) {
+      if (intent === 'compare' && ent.places.length + ent.govs.length + ent.cities.length < 2 && cl.p < 0.85 && !/ (ولا|or|vs) /.test(nt)) needSlot = ar ? 'تقارن بين إيه وإيه؟ اكتب اسمين.' : 'What do you want to compare? Give me two names.';
+    }
+    var lowConf = !ruleSet && !usedPend && !state.pendOrigin && cl.p < TH && intent !== 'greet_help';
+    if (lowConf || needSlot) {
+      var alt = (cl.alt && cl.alt !== intent && LBL[cl.alt] && cl.altP > 0.15) ? cl.alt : null, first = LBL[intent] && intent !== 'other' ? intent : null;
+      var q;
+      if (needSlot) q = needSlot;
+      else if (first && alt) q = ar ? 'مش متأكد إني فاهمك. تقصد ' + LBL[first][0] + ' ولا ' + LBL[alt][0] + '؟' : 'I am not sure I got you. Do you mean ' + LBL[first][1] + ' or ' + LBL[alt][1] + '?';
+      else if (first) q = ar ? 'مش متأكد إني فاهمك. تقصد ' + LBL[first][0] + '؟ قولي أكتر.' : 'I am not sure I understood. Do you mean ' + LBL[first][1] + '? Tell me a bit more.';
+      else q = ar ? 'مش متأكد إني فاهم قصدك. ممكن توضحلي؟ أقدر أساعدك في: أماكن، خطة رحلة، طريقة الوصول، أكل، طقس، حجز.' : 'I am not sure what you mean. I can help with places, trip plans, getting there, food, weather and booking. Can you rephrase?';
+      var rg = { intent: intent, p: cl.p, entities: ent, lang: lang, calls: calls, abstain: true, reply: q, alt: alt, state: state };
+      state.last = 'clarify'; return rg;
+    }
     var res = { intent: intent, p: cl.p, entities: ent, lang: lang, calls: calls };
     if (asAct) res.activities = true;
     function say(a, e) { reply = ar ? a : e; }
