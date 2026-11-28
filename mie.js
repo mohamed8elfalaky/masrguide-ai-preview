@@ -65,6 +65,9 @@
     d.places.forEach(function (p) { if (p.city) { addG(p.city.ar || '', p.gov, p.city.en); addG(p.city.en || '', p.gov, p.city.en); } });
     var ALIAS = { 'اسكندريه': 'alexandria', 'alex': 'alexandria', 'سيوه': 'matrouh', 'siwa': 'matrouh', 'الساحل الشمالي': 'matrouh', 'north coast': 'matrouh', 'سينا': 'south-sinai', 'سيناء': 'south-sinai', 'sinai': 'south-sinai', 'شرم': 'south-sinai', 'دهب': 'south-sinai', 'غردقه': 'red-sea', 'الغردقه': 'red-sea', 'مرسي علم': 'red-sea', 'وادي الجديد': 'new-valley', 'new valley': 'new-valley', 'الواحات': 'giza', 'فيوم': 'fayoum', 'zagazig': 'sharqia', 'زقازيق': 'sharqia', 'منصوره': 'dakahlia', 'mansoura': 'dakahlia', 'طنطا': 'gharbia', 'tanta': 'gharbia', 'مصر': null };
     Object.keys(ALIAS).forEach(function (k) { if (ALIAS[k]) addG(k, ALIAS[k]); });
+    // town-level gazetteer (governorate fallback, labeled approximate)
+    var TOWNS = {"sharqia": "ابوكبير|ابو كبير|abu kabir|abou kebir|abo kebir|abokbeer|فاقوس|faqous|فاقوس|ههيا|hehia|منيا القمح|minya el qamh|ديرب نجم|diarb negm|الحسينيه|husseiniya|كفر صقر|kafr saqr|الابراهيميه|ibrahimiya|مشتول السوق|mashtool|القرين|el qurein|بلبيس|belbeis|الصالحيه|salhia|ابو حماد|abu hammad|زقازيق|zagazig|العاشر|10th of ramadan|tenth of ramadan", "dakahlia": "ميت غمر|mit ghamr|طلخا|talkha|دكرنس|dekernes|السنبلاوين|sinbellawein|اجا|aga|بلقاس|belqas|المطريه|matareya|شربين|sherbin|بني عبيد|beni ebeid|المنزله|manzala|ميت سلسيل|mit salsil|نبروه|nabaroh|المنصوره|mansoura", "gharbia": "المحله الكبري|المحله|mahalla|el mahalla|كفر الزيات|kafr el zayat|زفتي|zefta|سمنود|samannoud|بسيون|basyoun|قطور|qutur|السنطه|santa|طنطا|tanta", "monufia": "شبين الكوم|shebin el kom|منوف|menouf|السادات|sadat city|قويسنا|quesna|اشمون|ashmoun|الشهداء|shohada|تلا|tala|بركه السبع|berket el sab|الباجور|bagour", "qalyubia": "بنها|benha|شبرا الخيمه|shubra el kheima|شبرا الخيمة|قليوب|qalyub|الخانكه|khanka|كفر شكر|kafr shokr|طوخ|tukh|القناطر|qanater|العبور|obour|الخصوص|khosous|شبين القناطر|shibin el qanater", "beheira": "دمنهور|damanhour|كفر الدوار|kafr el dawwar|رشيد|rashid|rosetta|ابو حمص|abu hummus|ايتاي البارود|itay el barud|ادكو|edko|وادي النطرون|wadi el natrun|حوش عيسي|hosh issa|الدلنجات|delengat|كوم حماده|kom hamada|شبراخيت|shubrakhit", "kafr-el-sheikh": "دسوق|desouk|بلطيم|baltim|مطوبس|metoubes|فوه|fuwwah|سيدي سالم|sidi salem|الحامول|hamoul|بيلا|bella|قلين|qallin|الرياض|riyadh", "damietta": "دمياط الجديده|new damietta|رأس البر|راس البر|ras el bar|فارسكور|faraskur|كفر سعد|kafr saad|الزرقا|zarqa|كفر البطيخ|kafr el battikh", "ismailia": "القنطره|qantara|فايد|fayed|التل الكبير|tel el kebir|القصاصين|qassasin|ابو صوير|abu sweir", "suez": "العين السخنه|ain sokhna|sokhna|السخنه|الجناين|ganayen|فيصل|faisal", "port-said": "بورفؤاد|بور فؤاد|port fouad|port fuad|الزهور|zohour|الضواحي|dawahy", "giza": "6 اكتوبر|السادس من اكتوبر|اكتوبر|6th of october|6 october|october city|الشيخ زايد|sheikh zayed|زايد|الهرم|haram|الدقي|dokki|العجوزه|agouza|امبابه|imbaba|الوراق|warraq|البدرشين|badrashin|العياط|ayat|الصف|saf|اطفيح|atfih|الحوامديه|hawamdeya|حدائق الاهرام|hadayek el ahram|المنيب|moneeb|فيصل الجيزه|ابو النمرس|abu el numros|الواحات البحريه|bahariya|bawiti|الباويطي|ميت عقبه|mit okba|المهندسين|mohandessin|بولاق الدكرور|boulaq dakrour", "cairo": "مدينه نصر|nasr city|مصر الجديده|heliopolis|المعادي|maadi|التجمع|new cairo|القاهره الجديده|التجمع الخامس|fifth settlement|الشروق|shorouk|الرحاب|rehab|مدينتي|madinaty|المقطم|mokattam|حلوان|helwan|شبرا|shubra|عين شمس|ain shams|المطريه القاهره|matariya|دار السلام|dar el salam|الزيتون|zeitoun|السيده زينب|sayeda zeinab|العباسيه|abbasia|الزمالك|zamalek|وسط البلد|downtown|مصر القديمه|old cairo|15 مايو|15 may|بدر|badr city|العاصمه الاداريه|new capital|administrative capital|التبين|tebbin|المرج|marg|السلام|salam", "alexandria": "المنتزه|montaza|سيدي جابر|sidi gaber|سموحه|smouha|ميامي|miami|العجمي|agami|ابو قير|abu qir|abukir|برج العرب|borg el arab|العامريه|amreya|كليوباترا|cleopatra|ستانلي|stanley|محرم بك|moharam bek|المنشيه|mansheya|لوران|laurent|سيدي بشر|sidi bishr|بحري|bahary|اسكندريه", "fayoum": "سنورس|sennoures|طامية|tamiya|ابشواي|ibshway|اطسا|itsa|يوسف الصديق|youssef el seddik|قارون|qarun|الفيوم", "beni-suef": "الواسطي|wasta|ناصر|nasser|اهناسيا|ahnasia|ببا|biba|الفشن|fashn|سمسطا|sumusta|بني سويف", "minya": "ملوي|mallawi|مغاغه|maghagha|ابو قرقاص|abu qurqas|سمالوط|samalut|بني مزار|beni mazar|العدوه|adwa|المنيا|مطاي|matai|دير مواس|deir mawas", "asyut": "ديروط|dairut|القوصيه|qusiya|ابنوب|abnub|منفلوط|manfalut|ابوتيج|abu tig|صدفا|sedfa|الغنايم|ghanayem|البداري|badari|اسيوط", "sohag": "جرجا|girga|اخميم|akhmim|طهطا|tahta|المراغه|maragha|طما|tema|البلينا|balyana|المنشاه|manshah|سوهاج|دار السلام سوهاج|ساقلته|saqulta", "qena": "نجع حمادي|nag hammadi|دشنا|dishna|قوص|qus|فرشوط|farshut|ابوتشت|abu tesht|الوقف|waqf|قفط|qift|نقاده|naqada|قنا", "luxor": "ارمنت|armant|اسنا|esna|الطود|tod|البياضيه|bayadiya|القرنه|qurna|الاقصر", "aswan": "كوم امبو|kom ombo|ادفو|edfu|نصر النوبه|nasr nubia|دراو|daraw|ابو سمبل|abu simbel|الشلال|السباعيه|sibaiya|اسوان", "red-sea": "سفاجا|safaga|القصير|quseir|مرسي علم|marsa alam|راس غارب|ras gharib|الجونه|el gouna|gouna|سهل حشيش|sahl hasheesh|الغردقه|hurghada|شلاتين|shalateen|حلايب|halayeb", "south-sinai": "شرم الشيخ|sharm el sheikh|دهب|dahab|نويبع|nuweiba|طابا|taba|سانت كاترين|saint catherine|st catherine|راس سدر|ras sudr|الطور|el tor|ابو رديس|abu rudeis|رأس محمد|ras mohamed", "north-sinai": "العريش|el arish|arish|رفح|rafah|الشيخ زويد|sheikh zuweid|بئر العبد|bir el abd|نخل|nakhl", "matrouh": "مرسي مطروح|مطروح|marsa matruh|matrouh|الحمام|hammam|العلمين|alamein|الضبعه|dabaa|سيوه|siwa|سيدي براني|sidi barrani|السلوم|salloum|النجيله|negila|راس الحكمه|ras el hekma", "new-valley": "الخارجه|kharga|الداخله|dakhla|الفرافره|farafra|بلاط|balat|موط|mut"};
+    Object.keys(TOWNS).forEach(function (gv) { TOWNS[gv].split('|').forEach(function (nm) { var k = norm(nm).split(' ').map(stem).join(' '); if (k.length >= 3 && !self.gaz[k]) self.gaz[k] = { gov: gv, city: null, approx: nm }; }); });
     this.gazKeys = Object.keys(this.gaz).sort(function (a, b) { return b.length - a.length; });
     // place index: token sets, trigrams, idf
     this.df = {}; var N = d.places.length;
@@ -135,14 +138,14 @@
     for (i = 0; i < this.gazKeys.length; i++) {
       k = this.gazKeys[i]; var pos = masked.indexOf(' ' + k + ' ');
       if (pos >= 0) {
-        var before = masked.substr(Math.max(0, pos - 14), 14), isOrigin = /(^|\s)(من|from|leaving|starting|انا في|انا ف|coming from|اجي من)\s*$/.test(before) || /(من|from)\s*$/.test(before);
+        var before = masked.substring(Math.max(0, pos - 14), pos), isOrigin = /(^|\s)(من|from|leaving|starting|انا في|انا ف|ساكن في|ساكن ف|ساكنه في|بسكن في|coming from|اجي من|live in|im in|i am in)\s*$/.test(before) || /(من|from)\s*$/.test(before);
         gazHits.push({ k: k, g: this.gaz[k], origin: isOrigin, pos: pos });
         masked = masked.replace(' ' + k + ' ', isOrigin ? ' <origin> ' : ' <gov> ');
       }
     }
     gazHits.sort(function (a, b) { return a.pos - b.pos; });
     gazHits.forEach(function (h) {
-      if (h.origin && !ent.origin) ent.origin = { gov: h.g.gov, city: h.g.city };
+      if (h.origin && !ent.origin) ent.origin = { gov: h.g.gov, city: h.g.city, approx: h.g.approx || null, label: h.k };
       else if (!h.origin) { if (ent.govs.indexOf(h.g.gov) < 0) ent.govs.push(h.g.gov); if (h.g.city && ent.cities.indexOf(h.g.city) < 0) ent.cities.push(h.g.city); }
     });
     // categories
@@ -465,6 +468,22 @@
       ent.cats = (ent.cats && ent.cats.length) ? ent.cats : (state.pend.cats || []);
       state.pend = null;
     }
+    // origin-destination phrasing: "انا من X عايز اروح Y". Unknown X -> ask only for the governorate.
+    var ntx = norm(text);
+    if (state.pendOrigin && !ent.places.length && (ent.govs.length || ent.cities.length)) {
+      var po = state.pendOrigin; state.pendOrigin = null;
+      ent.origin = { gov: ent.govs[0], city: ent.cities[0] || null, approx: po.label, label: po.label };
+      ent.govs = po.govs.slice(); ent.places = po.places.slice(); ent.cities = []; intent = 'get_there';
+    } else if (!ent.origin && !state.pendOrigin) {
+      var mo = /(?:^| )(?:انا |اني )?(?:من|جاي من|جايه من|ساكن في|ساكن ف|i am from|im from|i m from|coming from|from) ([^ ]+(?: [^ ]+)?) (?:و ?عايز|و ?عاوز|عايز|عاوز|رايح|اروح|هروح|و ?نفسي|ونفسي|بدي|and i want|i want|want to go|going to|to go)(?: |$)/.exec(ntx);
+      if (mo && (ent.govs.length || ent.places.length) && !/^(القاهره|الاقصر|اسوان)$/.test(mo[1])) {
+        var unknownName = mo[1];
+        state.pendOrigin = { label: unknownName, govs: ent.govs.slice(), places: ent.places.slice() };
+        var rs0 = { intent: 'get_there', p: cl.p, entities: ent, lang: lang, calls: calls, needs: 'origin_governorate' };
+        rs0.reply = ar ? 'مش لاقي "' + unknownName + '" في بياناتي كمدينة. انت في أنهي محافظة؟ (أحسب لك الطريق منها ≈ تقريبي)' : 'I could not find "' + unknownName + '" as a city in my data. Which governorate are you in? (I will calculate from there, approximate.)';
+        rs0.state = state; state.last = 'get_there'; return rs0;
+      }
+    }
     if (ent.origin) state.origin = ent.origin;
     if (ent.people) state.people = ent.people;
     if (ent.budget) state.budget = ent.budget;
@@ -542,6 +561,7 @@
         var hub = a.hubs && a.hubs[0];
         if (a.sameGov || a.km == null) { /* still give what we have */ }
         var lines = [];
+        if (og && og.approx) lines.push(ar ? '• ملحوظة: "' + og.approx + '" مش مدينة مسجلة عندي، فالحساب من محافظة ' + (a.origin ? a.origin.ar : '') + ' ≈ تقريبي (لو قلتلي أقرب مدينة كبيرة هضبطها).' : '• Note: "' + og.approx + '" is not a mapped city in my data, so this is calculated from ' + (a.origin ? a.origin.en : '') + ' governorate ≈ approximate.');
         lines.push(ar ? 'من ' + (a.origin ? a.origin.ar : '') + (assumed ? ' (افتراض – قولي انت منين)' : '') + ' إلى ' + self.nm(target, 'ar') + ':' : 'From ' + (a.origin ? a.origin.en : '') + (assumed ? ' (assumed - tell me where you are)' : '') + ' to ' + self.nm(target, 'en') + ':');
         if (hub) lines.push((ar ? '• أقرب نقطة قيام: ' + hub.ar + (hub.verified ? ' ' + TAG.ar.v : ' ' + TAG.ar.u) : '• Nearest departure point: ' + hub.en + (hub.verified ? ' ' + TAG.en.v : ' ' + TAG.en.u)));
         if (a.km != null) lines.push(ar ? '• المسافة ≈ ' + a.km + ' كم، ≈ ' + Math.round(a.min / 60 * 10) / 10 + ' ساعة بالعربية ' + TAG.ar.e : '• Distance ~' + a.km + ' km, ~' + Math.round(a.min / 60 * 10) / 10 + ' h by car ' + TAG.en.e);
