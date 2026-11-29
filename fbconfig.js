@@ -1,0 +1,2 @@
+/* Hosted-preview only (not part of Muse's repo). Public Firebase web config for al-falaky-erp (client config, not a secret). Only used when ?auth=real */
+window.MG_FIREBASE_CONFIG = {apiKey:"AIzaSyAwjkKIi1IhOuKaMSFc9FdF5nT5adFuHG0",authDomain:"al-falaky-erp.firebaseapp.com",projectId:"al-falaky-erp",storageBucket:"al-falaky-erp.firebasestorage.app",messagingSenderId:"36476864001",appId:"1:36476864001:web:9e105f9dd07acfa74ee200"};
