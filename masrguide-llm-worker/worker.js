@@ -6,10 +6,11 @@
 // page then shows the local engine's own reply.
 
 const ALLOWED_ORIGIN = 'https://mohamed8elfalaky.github.io';
-const MODEL = '@cf/meta/llama-3.1-8b-instruct-fp8-fast'; // free catalog, about 8 neurons per turn
+const MODEL = '@cf/openai/gpt-oss-20b'; // best Egyptian in my tests; about 20 to 25 neurons per turn
+const ALLOWED_MODELS = ['@cf/meta/llama-3.1-8b-instruct-fp8-fast','@cf/google/gemma-4-26b-a4b-it','@cf/google/gemma-3-12b-it','@cf/meta/llama-3.3-70b-instruct-fp8-fast','@cf/meta/llama-4-scout-17b-16e-instruct','@cf/openai/gpt-oss-20b','@cf/qwen/qwen3-30b-a3b-fp8','@cf/mistralai/mistral-small-3.1-24b-instruct'];
 const MAX_BODY = 8000;           // bytes
 const PER_IP_PER_MIN = 6;        // simple per-isolate limit; add a Cloudflare rate-limit rule for a hard one
-const DAILY_CAP = 900;           // stop before the 10,000-neuron free quota; the page falls back to local MIE
+const DAILY_CAP = 350;           // stop before the 10,000-neuron free quota; the page falls back to local MIE
 const hits = new Map();
 let day = '', dayCount = 0;
 
@@ -66,14 +67,17 @@ export default {
     ];
     try {
       dayCount++;
-      const out = await env.AI.run(MODEL, { messages, max_tokens: 220, temperature: 0.5 });
-      const reply = String((out && (out.response || out.result)) || '').trim();
+      const model = ALLOWED_MODELS.includes(b.model) ? b.model : MODEL;
+      const out = await env.AI.run(model, { messages, max_tokens: 400, temperature: 0.5 });
+      const reply = String((out && (out.response || out.result || (out.choices && out.choices[0] && out.choices[0].message && out.choices[0].message.content))) || '').trim();
       if (!reply) return json({ source: 'fallback', reason: 'empty_model' }, 200, origin);
       // grounding check: every number in the reply must appear in the facts, the user message or the question itself
       const allowed = new Set(nums(facts + ' ' + message));
       const bad = nums(reply).filter(n => !allowed.has(n));
       if (bad.length) return json({ source: 'fallback', reason: 'ungrounded_number' }, 200, origin);
-      return json({ reply, source: 'llm' }, 200, origin);
+      const latin = (reply.match(/[A-Za-z]{2,}/g) || []).filter(w => !(facts + ' ' + message).includes(w));
+      if (latin.length) return json({ source: 'fallback', reason: 'stray_latin' }, 200, origin);
+      return json({ reply, source: 'llm', model }, 200, origin);
     } catch (e) {
       return json({ source: 'fallback', reason: 'ai_error' }, 200, origin); // quota out or model error
     }
