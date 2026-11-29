@@ -87,6 +87,8 @@ function signIn(email){
       return false; /* not an admin in this preview */
     }
     adminRes = res;
+    /* B3: record the sign-in so it appears in the Accounts list. */
+    try{ window.MGAuth.upsertAccount({ uid: user.uid, email: user.email, name: user.displayName || "", role: res.role }); }catch(e){}
     render();
     return true;
   });
@@ -101,19 +103,69 @@ function refreshAdminRole(){
     var badge = $("#user-role"); if(badge) badge.textContent = roleBadgeText(res);
   });
 }
+/* ---------- real Google sign-in (flag ON only) ----------
+   The stub form is hidden when the flag is ON (see boot); this button is the
+   only way in. MGAuth.signInWithGoogle does the popup (redirect fallback),
+   the admin check (mg_admins) and the blocked check (mg_users). A signed-in
+   user who is NOT an admin is signed out and refused here — the admin preview
+   admits admins only (the user app admits any signed-in user). */
+function signInWithGoogleReal(){
+  var m = $("#login-msg");
+  if(!window.MGAuth) return;
+  window.MGAuth.signInWithGoogle().then(function(res){
+    if(!res || !res.user) return; /* redirect flow: the result arrives on the next load */
+    if(!res.admin || !res.admin.role){
+      return window.MGAuth.signOut().then(function(){
+        if(m){ m.textContent = "هذا الحساب ليس إدارياً • This account is not an admin."; m.hidden = false; }
+      });
+    }
+    adminRes = res.admin;
+    render();
+  }).catch(function(err){
+    if(m){ m.textContent = String(err && err.message ? err.message : err); m.hidden = false; }
+  });
+}
 
-/* ---------- accounts (mock + local overrides) ---------- */
+/* ---------- accounts (mock + local overrides + upserted sign-ins, B3) ---------- */
+var MG_ACCOUNTS_KEY = (window.MGAuth ? window.MGAuth.ACCOUNTS_KEY : "mg_accounts_v1");
+function upsertedAccounts(){
+  if(window.MGAuth && window.MGAuth.getLocalAccounts) return window.MGAuth.getLocalAccounts();
+  var all = lsGet(MG_ACCOUNTS_KEY, {}) || {};
+  return Object.keys(all).map(function(k){ return all[k]; });
+}
 function overrides(){ return lsGet(ACCOUNTS_KEY, {}) || {}; }
 function accounts(){
   var ov = overrides();
-  return MOCK_ACCOUNTS.map(function(a){
+  var list = MOCK_ACCOUNTS.map(function(a){
     return { id: a.id, name: a.name, email: a.email, role: a.role,
       blocked: (a.id in ov) ? !!ov[a.id] : !!a.blocked };
   });
+  /* Upserted accounts (B3): every sign-in (stub or Google) recorded by
+     MGAuth.upsertAccount into mg_accounts_v1. They appear here with role
+     badges + block/allow, exactly like the mock accounts. */
+  upsertedAccounts().forEach(function(u){
+    if(!u || !u.uid) return;
+    if(list.some(function(a){ return a.id === u.uid; })) return;
+    list.push({ id: u.uid, name: u.name || "", email: u.email, role: u.role || "user",
+      blocked: u.status === "blocked" || u.blocked === true,
+      lastLoginAt: u.lastLoginAt, createdAt: u.createdAt, upserted: true });
+  });
+  return list;
 }
 function toggleBlock(id){
   var cur = accounts().find(function(a){ return a.id === id; });
   if(!cur) return false;
+  if(cur.upserted){
+    /* Upserted account: flip status in the mg_accounts_v1 store. */
+    var all = lsGet(MG_ACCOUNTS_KEY, {}) || {};
+    var rec = all[id];
+    if(!rec) return false;
+    rec.status = cur.blocked ? "active" : "blocked";
+    lsSet(MG_ACCOUNTS_KEY, all);
+    renderUsers();
+    renderDashboard();
+    return true;
+  }
   var ov = overrides();
   ov[id] = !cur.blocked;
   lsSet(ACCOUNTS_KEY, ov);
@@ -196,12 +248,13 @@ function renderUsers(){
   var acc = accounts();
   $("#sec-users").innerHTML =
     '<div class="card"><h3>الحسابات • Accounts (' + acc.length + ')</h3>'
-    + '<p class="muted small">حسابات تجريبية محلية — ليست حسابات حقيقية، والحظر هنا لا يؤثر على أي حساب فعلي.</p>'
-    + '<div class="table-wrap"><table><tr><th>الاسم • Name</th><th>البريد • Email</th><th>الدور • Role</th><th>الحالة • Status</th><th>إجراء • Action</th></tr>'
+    + '<p class="muted small">حسابات تجريبية محلية — ليست حسابات حقيقية، والحظر هنا لا يؤثر على أي حساب فعلي. تشمل الحسابات المسجَّلة عبر تسجيل الدخول (MGAuth.upsertAccount) — تظهر هنا فور تسجيل الدخول من تطبيق المستخدم أو من هذه الصفحة.</p>'
+    + '<div class="table-wrap"><table><tr><th>الاسم • Name</th><th>البريد • Email</th><th>الدور • Role</th><th>الحالة • Status</th><th>آخر دخول • Last login</th><th>إجراء • Action</th></tr>'
     + acc.map(function(a){
-        return '<tr><td>' + esc(a.name) + '</td><td dir="ltr">' + esc(a.email) + '</td>'
+        return '<tr><td>' + esc(a.name) + (a.upserted ? ' <span class="badge">مسجَّل • Registered</span>' : '') + '</td><td dir="ltr">' + esc(a.email) + '</td>'
           + '<td><span class="badge role-' + esc(a.role) + '">' + esc(roleLabel(a.role)) + '</span></td>'
           + '<td>' + (a.blocked ? '<span class="badge bad">⛔ محظور • Blocked</span>' : '<span class="badge ok">✓ نشط • Active</span>') + '</td>'
+          + '<td>' + esc(a.lastLoginAt ? fmtDate(a.lastLoginAt) : "—") + '</td>'
           + '<td><button class="btn small ' + (a.blocked ? 'primary' : 'danger') + '" data-ap-toggle="' + esc(a.id) + '">'
           + (a.blocked ? 'إلغاء الحظر • Allow' : 'حظر • Block') + '</button></td></tr>';
       }).join("") + '</table></div></div>';
@@ -251,6 +304,32 @@ function render(){
   showSection(currentSec);
 }
 function boot(){
+  if(window.MGAuth && window.MGAuth.isRealAuth()){
+    /* Real auth ON: the stub path is REMOVED — hide the stub form, show the
+       real Google button. The stub login is unreachable while the flag is on. */
+    var stubForm = $("#stub-login-form"); if(stubForm) stubForm.hidden = true;
+    var gBtn = $("#btn-google-real");
+    if(gBtn){ gBtn.hidden = false; gBtn.addEventListener("click", signInWithGoogleReal); }
+    var note = $("#real-auth-note"); if(note) note.hidden = false;
+    var sub = $("#login-sub");
+    if(sub) sub.textContent = "مصادقة حقيقية عبر Firebase — سجّل الدخول بحساب Google. لا دخول تجريبي هنا.";
+    /* Pick up a redirect sign-in result (popup fell back to redirect). */
+    window.MGAuth.getRedirectResult().then(function(res){
+      if(res && res.user){
+        if(!res.admin || !res.admin.role){
+          return window.MGAuth.signOut().then(function(){
+            var m = $("#login-msg");
+            if(m){ m.textContent = "هذا الحساب ليس إدارياً • This account is not an admin."; m.hidden = false; }
+          });
+        }
+        adminRes = res.admin;
+        render();
+      }
+    }).catch(function(err){
+      var m = $("#login-msg");
+      if(m){ m.textContent = String(err && err.message ? err.message : err); m.hidden = false; }
+    });
+  }
   $("#btn-login").addEventListener("click", function(){
     var email = $("#login-email").value;
     var m = $("#login-msg");
@@ -284,6 +363,7 @@ window.MG_ADMIN_PREVIEW = {
   isSignedIn: isSignedIn, showSection: showSection,
   checkAdmin: function(user){ return window.MGAuth ? window.MGAuth.checkAdmin(user, mockGetAdminDoc) : Promise.resolve(null); },
   get adminRes(){ return adminRes; }, mockGetAdminDoc: mockGetAdminDoc, roleBadgeText: roleBadgeText,
-  keys: { session: SESSION_KEY, accounts: ACCOUNTS_KEY, trips: TRIPS_KEY, analytics: ANALYTICS_KEY }
+  upsertedAccounts: upsertedAccounts,
+  keys: { session: SESSION_KEY, accounts: ACCOUNTS_KEY, trips: TRIPS_KEY, analytics: ANALYTICS_KEY, mgAccounts: MG_ACCOUNTS_KEY }
 };
 })();

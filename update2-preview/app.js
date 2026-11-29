@@ -358,6 +358,11 @@ function authPreviewAfterSignIn(){
 function authPreviewSignIn(email, provider){
   const s = { email: String(email || '').trim().toLowerCase(), provider: provider || 'email', at: Date.now() };
   try{ localStorage.setItem(AUTH_PREVIEW_SESSION_KEY, JSON.stringify(s)); }catch(e){}
+  /* [PREVIEW update2 B3] account upsert (ONE minimal hook): every sign-in is
+     recorded by the shared MGAuth module so it appears in the admin preview's
+     Accounts list (local mock store mg_accounts_v1; Firestore mg_users in
+     real mode). Guarded — the app still works if auth.js failed to load. */
+  try{ if(window.MGAuth) window.MGAuth.upsertAccount({ uid: window.MGAuth.stubUid(s.email), email: s.email, provider: s.provider }); }catch(e){}
   return s;
 }
 function authPreviewSignOut(){
@@ -526,9 +531,9 @@ function loadUpdate2Script(file, globalName){
 function loadUpdate2Data(){
   if(update2Promise) return update2Promise;
   update2Promise = Promise.all([
-    loadUpdate2Script('get-there.js?v=16fdc40', 'MG_GETTHERE'),
-    loadUpdate2Script('restaurants.js?v=16fdc40', 'MG_RESTAURANTS'),
-    loadUpdate2Script('towns.js?v=16fdc40', 'MG_TOWNS')
+    loadUpdate2Script('get-there.js?v=3fa2385', 'MG_GETTHERE'),
+    loadUpdate2Script('restaurants.js?v=3fa2385', 'MG_RESTAURANTS'),
+    loadUpdate2Script('towns.js?v=3fa2385', 'MG_TOWNS')
   ]).then(()=>{
     if(!(window.MG_GETTHERE && window.MG_RESTAURANTS && window.MG_TOWNS))
       throw new Error('Update 2 data failed to load: a bundle did not set its global');
