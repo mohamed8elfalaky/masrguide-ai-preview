@@ -1,0 +1,39 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>MasrGuide AI - دمج الموديلات (تجريبي)</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#f6efe3;color:#3b2a1a;display:flex;flex-direction:column;height:100dvh}
+header{background:#6b4423;color:#fff;padding:10px 14px}header b{font-size:17px}header div{font-size:12px;opacity:.9;margin-top:3px;line-height:1.5}
+.warn{background:#fff3cd;color:#664d03;font-size:12px;padding:6px 12px;border-bottom:1px solid #e6d28a;line-height:1.5}
+#log{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+.m{max-width:92%;padding:10px 12px;border-radius:14px;white-space:pre-wrap;line-height:1.7;font-size:15px;word-break:break-word}
+.u{align-self:flex-start;background:#d9b66b;color:#2b1d0e}.b{align-self:flex-end;background:#fff;border:1px solid #e3d6bd}
+.meta{font-size:11px;color:#8a7a62;margin-top:6px;direction:ltr;text-align:left}
+#chips{display:flex;gap:6px;flex-wrap:wrap;padding:0 12px 6px}#chips button{border:1px solid #c9a96a;background:#fff;border-radius:16px;padding:6px 10px;font-size:13px;color:#6b4423}
+form{display:flex;gap:8px;padding:10px;background:#fff;border-top:1px solid #e3d6bd}input{flex:1;font-size:16px;padding:10px 12px;border:1px solid #cdbb98;border-radius:20px;outline:none;direction:auto}
+form button{background:#6b4423;color:#fff;border:0;border-radius:20px;padding:0 18px;font-size:15px}
+</style></head><body>
+<header><b>مصر جايد – الذكاء الاصطناعي (MIE)</b><div>نسخة تجريبية منفصلة عن التطبيق: دمج موديلين مع بعض — Muse v1 لما ثقته ٥٠٪ أو أكتر، وغير كده الموديل الأساسي. بيشتغل كله على جهازك.</div></header>
+<div class="warn">تجريبي: بيفهم ويخطط من داتا مصر جايد الحالية (617 مكان). الأرقام مكتوب جنبها ✓ مؤكد (من مصدر) أو ≈ تقدير أو ؟ غير مؤكد. الإقامة والطقس لسه مش متوصلين. ممكن يغلط، قولي لو لقيت غلطة.</div>
+<div id="log"></div><div id="chips"></div>
+<form id="f"><input id="q" autocomplete="off" placeholder="اكتب بالعربي أو English..."><button>إرسال</button></form>
+<script src="towns.js?v=9"></script>
+<script src="mie.js?v=8"></script>
+<script>
+(async function(){
+var log=document.getElementById('log'),q=document.getElementById('q'),chips=document.getElementById('chips');
+function add(t,c,meta){var d=document.createElement('div');d.className='m '+c;d.textContent=t;if(meta){var m=document.createElement('div');m.className='meta';m.textContent=meta;d.appendChild(m)}log.appendChild(d);log.scrollTop=log.scrollHeight}
+add('بحمّل الداتا والموديل...','b');
+var data,model;try{async function J(p,n){var t='';for(var i=0;i<n;i++){t+=(await (await fetch(p+'.'+(i<10?'0':'')+i+'.txt?v=5')).text()).replace(/\n$/,'')}return JSON.parse(t)};var r=[await J('d',9),await J('n',11),await J('v1',7),await J('uB',10),await J('uD',12)];data=r[0];model=r[1];var modelV1=r[2];var modelUB=r[3],modelUD=r[4]}catch(e){add('مقدرتش أحمّل الداتا: '+e,'b');return}
+var E=new MIE.Engine(data,model),st=E.newState();window.__E=E;window.__st=st;log.innerHTML='';
+var CL=model.intent.classes;function PR(m,masked){var f=MIE.featurize(masked),mi=m.intent,C=CL.length,z=[],c,k;for(c=0;c<C;c++){z[c]=mi.b[c];var row=mi.W[c];for(k in f){var v=row[k];if(v)z[c]+=v*f[k]}}var mx=Math.max.apply(null,z),s=0;for(c=0;c<C;c++){z[c]=Math.exp(z[c]-mx);s+=z[c]}return z.map(function(x){return x/s})}
+var ENS=[[model,2],[modelUB,0.5],[modelUD,2]],TH=0.2;
+var HI=0.5,AG=0.6,LBL={plan_trip:'تخطيط رحلة',discover:'اقتراح أماكن',budget:'ميزانية',get_there:'طريقة الوصول',food:'أكل',weather:'الجو',compare:'مقارنة بين أماكن',edit_plan:'تعديل الخطة',place_info:'معلومات عن مكان',booking:'حجز',activities:'أنشطة',greet_help:'مساعدة'};
+E.classify=function(masked){var C=CL.length,s=[],c,ws=0,ps=[];for(c=0;c<C;c++)s[c]=0;ENS.forEach(function(e){var p=PR(e[0],masked);ps.push([e[1],p]);ws+=e[1];for(c=0;c<C;c++)s[c]+=e[1]*p[c]});var b=0;for(c=1;c<C;c++)if(s[c]>s[b])b=c;var p=s[b]/ws,ag=0;ps.forEach(function(x){var m=0;for(c=1;c<C;c++)if(x[1][c]>x[1][m])m=c;if(m==b)ag+=x[0]});ag/=ws;var o=[];for(c=0;c<C;c++)o.push(c);o.sort(function(x,y){return s[y]-s[x]});window.__top=[CL[o[0]],CL[o[1]]];window.__clar=(p>=TH&&(p<HI||ag<AG));window.__which='ensemble (3 models, agreement '+Math.round(ag*100)+'%)';window.__p=p;return {intent:CL[b],p:p>=TH?Math.max(p,0.35):p}};
+add('أهلا! دي نسخة الموديل المدمج (3 موديلات (v3) + بوابة ثقة) من مساعد مصر جايد. جرب مثلا: "عندي 3000 جنيه ويومين، خططلي رحلة أنا وصحابي" أو "ازاي اروح الاهرامات من الزقازيق".','b');
+['عندي 3000 جنيه ويومين رتبلي خروجة انا واصحابي','عايز اماكن تاريخية في الاسكندرية','قارن بين سيوة والفيوم لرحلة 3 ايام','ازاي اروح الاهرامات من الزقازيق','اكل ايه جنب الاهرامات','خلي اليوم التاني ارخص','plan 2 days in Luxor 4000 EGP'].forEach(function(t){var b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=function(){send(t)};chips.appendChild(b)});
+function send(t){t=t.trim();if(!t)return;add(t,'u');q.value='';var r;try{E.classify(E.extract(t).masked);if(window.__clar){var t2=window.__top.filter(function(x){return LBL[x]}).slice(0,2).map(function(x){return LBL[x]});add('مش متأكد قصدك إيه بالظبط'+(t2.length?' (ممكن '+t2.join(' ولا ')+'؟)':'')+'. قولي: أي مدينة؟ وكام يوم؟ وميزانيتك كام؟','b','clarifying question · confidence/agreement too low to guess an intent ('+Math.round(window.__p*100)+'% · '+window.__which+')');return}r=E.chat(t,st)}catch(e){add('حصل خطأ داخلي: '+e.message,'b');return}
+ var vm=r.verification?(' | verification: '+(r.verification.ok?'ok':'issues '+r.verification.issues.join(','))+' ('+r.verification.checked+' checked)'):'';
+ add(r.reply,'b','intent: '+r.intent+' ('+Math.round((window.__p||r.p)*100)+'% · '+window.__which+')'+vm)}
+document.getElementById('f').onsubmit=function(e){e.preventDefault();send(q.value)};
+})();
+</script></body></html>
