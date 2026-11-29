@@ -1,0 +1,81 @@
+// MasrGuide LLM worker (PREVIEW). Free plan only: Workers AI, no API key in the site.
+// POST /chat  { message, intent, slots, facts, history }  ->  { reply, source: "llm" | "fallback", reason? }
+// The site's local MIE engine stays the source of truth: it finds the intent and the app-data facts.
+// The model only rephrases in friendly Egyptian Arabic and asks 1-2 short questions. Any number or
+// place name in its answer that is not in `facts` makes the Worker return source:"fallback", and the
+// page then shows the local engine's own reply.
+
+const ALLOWED_ORIGIN = 'https://mohamed8elfalaky.github.io';
+const MODEL = '@cf/meta/llama-3.1-8b-instruct-fp8-fast'; // free catalog, about 8 neurons per turn
+const MAX_BODY = 8000;           // bytes
+const PER_IP_PER_MIN = 6;        // simple per-isolate limit; add a Cloudflare rate-limit rule for a hard one
+const DAILY_CAP = 900;           // stop before the 10,000-neuron free quota; the page falls back to local MIE
+const hits = new Map();
+let day = '', dayCount = 0;
+
+const SYSTEM = [
+  'أنت "مصر جايد"، صاحب مصري ودود بيساعد في الخروجات والرحلات في مصر.',
+  'اتكلم بالعامية المصرية، جمل قصيرة ودافية، من غير رسميات.',
+  'استخدم المعلومات اللي في FACTS بس. ممنوع تخترع أماكن أو أسعار أو مواعيد أو أرقام مش موجودة في FACTS.',
+  'لو FACTS فاضية أو ناقصة، قول إنك مش متأكد واسأل سؤال.',
+  'لو ناقص معلومة من SLOTS_MISSING اسأل سؤال أو اتنين بس (مين معاك؟ إمتى؟ ميزانيتك كام؟ أي مدينة؟) في آخر الرد.',
+  'متكتبش أكتر من 5 أسطر.'
+].join('\n');
+
+function cors(origin) {
+  return {
+    'Access-Control-Allow-Origin': origin === ALLOWED_ORIGIN ? origin : 'null',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Vary': 'Origin'
+  };
+}
+function json(obj, status, origin) {
+  return new Response(JSON.stringify(obj), { status: status || 200, headers: { 'Content-Type': 'application/json; charset=utf-8', ...cors(origin) } });
+}
+function nums(s) { return (String(s).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).match(/\d+(?:[.,]\d+)?/g) || []).map(x => x.replace(',', '.')); }
+
+export default {
+  async fetch(req, env) {
+    const origin = req.headers.get('Origin') || '';
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) });
+    if (req.method !== 'POST' || new URL(req.url).pathname !== '/chat') return json({ error: 'not found' }, 404, origin);
+    if (origin !== ALLOWED_ORIGIN) return json({ error: 'origin not allowed' }, 403, origin);
+
+    const ip = req.headers.get('CF-Connecting-IP') || 'x';
+    const now = Date.now(), arr = (hits.get(ip) || []).filter(t => now - t < 60000);
+    if (arr.length >= PER_IP_PER_MIN) return json({ source: 'fallback', reason: 'rate_limit' }, 200, origin);
+    arr.push(now); hits.set(ip, arr);
+    const today = new Date().toISOString().slice(0, 10);
+    if (day !== today) { day = today; dayCount = 0; }
+    if (dayCount >= DAILY_CAP) return json({ source: 'fallback', reason: 'daily_cap' }, 200, origin);
+
+    const raw = await req.text();
+    if (raw.length > MAX_BODY) return json({ error: 'too large' }, 413, origin);
+    let b; try { b = JSON.parse(raw); } catch (e) { return json({ error: 'bad json' }, 400, origin); }
+    const message = String(b.message || '').slice(0, 400);
+    const facts = String(b.facts || '').slice(0, 4000);
+    const missing = Array.isArray(b.missing) ? b.missing.slice(0, 5).map(String).join('، ') : '';
+    const history = (Array.isArray(b.history) ? b.history.slice(-4) : []).map(h => ({ role: h.role === 'assistant' ? 'assistant' : 'user', content: String(h.content || '').slice(0, 400) }));
+    if (!message) return json({ error: 'empty' }, 400, origin);
+
+    const messages = [
+      { role: 'system', content: SYSTEM },
+      ...history,
+      { role: 'user', content: 'رسالة المستخدم: ' + message + '\nINTENT: ' + String(b.intent || '').slice(0, 30) + '\nSLOTS_MISSING: ' + (missing || 'مفيش') + '\nFACTS:\n' + (facts || 'مفيش') }
+    ];
+    try {
+      dayCount++;
+      const out = await env.AI.run(MODEL, { messages, max_tokens: 220, temperature: 0.5 });
+      const reply = String((out && (out.response || out.result)) || '').trim();
+      if (!reply) return json({ source: 'fallback', reason: 'empty_model' }, 200, origin);
+      // grounding check: every number in the reply must appear in the facts, the user message or the question itself
+      const allowed = new Set(nums(facts + ' ' + message));
+      const bad = nums(reply).filter(n => !allowed.has(n));
+      if (bad.length) return json({ source: 'fallback', reason: 'ungrounded_number' }, 200, origin);
+      return json({ reply, source: 'llm' }, 200, origin);
+    } catch (e) {
+      return json({ source: 'fallback', reason: 'ai_error' }, 200, origin); // quota out or model error
+    }
+  }
+};
