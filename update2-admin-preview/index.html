@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
 <title>MasrGuide — معاينة الإدارة (Preview)</title>
-<link rel="stylesheet" href="styles.css?v=c5e8c72">
+<link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <div id="preview-badge">معاينة Preview — صفحة إدارة تجريبية • بيانات محلية فقط، لا Firebase ولا تغيير حقيقي</div>
@@ -24,8 +24,15 @@
     <button id="btn-login" class="btn primary block">دخول</button>
     <p class="tiny muted">الحساب التجريبي: admin@masrguide.preview — الدخول من هذا النموذج فقط. تُفحص صلاحية الإدارة بنفس منطق موقع الإدارة الحقيقي (MGAuth: المالك بالبريد/UID، أو وثيقة mg_admins) — أي بريد آخر ليس إدارياً في هذه المعاينة.</p>
     </div>
-    <button id="btn-google-real" class="btn primary block" hidden>تسجيل الدخول عبر Google (حقيقي)</button>
-    <p id="real-auth-note" class="tiny muted" hidden>المصادقة الحقيقية مفعّلة (?auth=real) — الدخول عبر Google فقط، ولا يوجد دخول تجريبي هنا. يتطلب إعداد Firebase (انظر update2-preview-auth-setup.md).</p>
+    <div id="real-login-form" hidden>
+    <label>البريد الإلكتروني</label>
+    <input id="real-login-email" type="email" dir="ltr" autocomplete="username" placeholder="mo.elfalaky7@gmail.com">
+    <label>كلمة المرور</label>
+    <input id="real-login-pass" type="password" dir="ltr" autocomplete="current-password" placeholder="••••••••">
+    <button id="btn-login-real" class="btn primary block">دخول</button>
+    <p class="tiny"><button id="link-forgot" type="button" class="auth-link">نسيت كلمة المرور؟</button></p>
+    </div>
+    <p id="real-auth-note" class="tiny muted" hidden>المصادقة الحقيقية مفعّلة (?auth=real) — الدخول بالبريد الإلكتروني وكلمة المرور فقط، ولا يوجد دخول تجريبي هنا. يتطلب إعداد Firebase (انظر update2-preview-auth-setup.md).</p>
     <div id="login-msg" class="msg" hidden></div>
   </div>
 </div>
@@ -71,8 +78,7 @@
   </main>
 </div>
 
-<script src="../fbconfig.js"></script>
-<script src="../update2-preview/auth.js?v=c5e8c72"></script>
-<script src="app.js?v=c5e8c72"></script>
+<script src="../update2-preview/auth.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

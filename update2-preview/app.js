@@ -693,9 +693,9 @@ function loadUpdate2Script(file, globalName){
 function loadUpdate2Data(){
   if(update2Promise) return update2Promise;
   update2Promise = Promise.all([
-    loadUpdate2Script('get-there.js?v=c5e8c72', 'MG_GETTHERE'),
-    loadUpdate2Script('restaurants.js?v=c5e8c72', 'MG_RESTAURANTS'),
-    loadUpdate2Script('towns.js?v=c5e8c72', 'MG_TOWNS')
+    loadUpdate2Script('get-there.js?v=2c075ab', 'MG_GETTHERE'),
+    loadUpdate2Script('restaurants.js?v=2c075ab', 'MG_RESTAURANTS'),
+    loadUpdate2Script('towns.js?v=2c075ab', 'MG_TOWNS')
   ]).then(()=>{
     if(!(window.MG_GETTHERE && window.MG_RESTAURANTS && window.MG_TOWNS))
       throw new Error('Update 2 data failed to load: a bundle did not set its global');
