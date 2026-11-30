@@ -76,14 +76,15 @@ function followUp(t,n){var city=CS.city;n=n.replace(/[؟?!.,،]/g,' ').replace(/
  if(!city||n.length>=45)return null;var ue={};try{ue=E.extract(t)}catch(e){}
  if(/(^|\s)(هناك|فيها|عندهم)(\s|$)/.test(n)&&/ازاي|اروح|اوصل|مواصلات/.test(n))return 'ازاي اروح '+city;
  if(/غطس|غوص/.test(n))return 'عايز اغطس في '+city;
- if(/فندق|فنادق|اقامه|نام|ننام|انام|سكن/.test(n)){CS.kind='hotel';return 'عايز فنادق'+((/رخيص|قليل/.test(n)||(CS.budget&&CS.budget<3000))?' رخيصه':'')+' في '+city;}
+ if(/فندق|فنادق|اقامه|نام|ننام|انام|سكن/.test(n)){CS.kind='hotel';setCtx(city);return 'عايز فنادق'+((/رخيص|قليل/.test(n)||(CS.budget&&CS.budget<3000))?' رخيصه':'')+' هناك';}
  var fw=n.match(/كشري|سمك|شعبي|فطار|كافيه|قهوه|بيتزا|كباب/);
- if(/(^|\s)(اكل|ناكل|مطعم|مطاعم|اكلات|اكلهم|ناكله|اكله)(\s|$)/.test(n)||fw){CS.kind='food';return 'عايز اكل '+(fw?fw[0]+' ':'')+'في '+city;}
+ if(/(^|\s)(اكل|ناكل|مطعم|مطاعم|اكلات|اكلهم|ناكله|اكله)(\s|$)/.test(n)||fw){CS.kind='food';setCtx(city);return 'عايز اكل '+(fw?fw[0]+' ':'')+'هناك';}
  if(ue.days&&!(ue.places&&ue.places.length)&&n.length<32)return 'خطط لي '+ue.days+' ايام في '+city+(CS.budget?' ميزانيتي '+CS.budget:'');
  if(ue.budget&&n.length<40&&!(ue.places&&ue.places.length))return 'خطط لي '+(CS.days||3)+' ايام في '+city+' ميزانيتي '+ue.budget;
  if(/(^|\s)(هناك|فيها|عندهم|جواها)(\s|$)/.test(n)||/فيه ايه|فيها ايه|اعمل ايه هناك/.test(n))return 'عايز اماكن حلوة في '+city;
  if(/كمان|غيرهم|حاجه تانيه|حاجات تانيه|اقتراحات تانيه|غير كده|بدائل|حاجه غير/.test(n))if(CS.kind==='food')return 'عايز اكل تاني في '+city;if(CS.kind==='hotel')return 'عايز فنادق تانيه في '+city;return 'عايز اماكن تانيه في '+city;
  return null}
+function setCtx(c){try{var k=nrm(c);for(var i=0;i<KBC.length;i++){for(var j=0;j<KBC[i][1].length;j++){var kw=KBC[i][1][j];if(kw.length>=3&&(k.indexOf(kw)>=0||kw.indexOf(k)>=0)){CTXCITY=KBC[i][0];return}}}}catch(e){}}
 function ctxBlock(){var p=[];if(CS.city)p.push('المدينة: '+CS.city);if(CS.days)p.push('أيام: '+CS.days);if(CS.budget)p.push('ميزانية: '+CS.budget);if(CS.last.length)p.push('آخر أماكن اقترحتها: '+CS.last.join('، '));if(!p.length&&!HIST.length)return '';return ('\nسياق المحادثة (للفهم بس، متكررش منه ومتجيبش منه أرقام جديدة): '+p.join(' | ')+(HIST.length?'\nآخر كلام: '+HIST.slice(-6).map(function(h){return (h.role==='user'?'هو: ':'انت: ')+String(h.content).replace(/\s+/g,' ').slice(0,90)}).join(' / '):'')).slice(0,700)}
 var PREV='',LASTCLAR=false,DELEG=/اختار|اختارلنا|اختارلي|على ذوقك|علي ذوقك|سيبها عليك|سيبهالك|اي حاجة|أي حاجة|اى حاجة|اي حاجه|مش فارق|مش فرق|ملهاش فرق|اللي تشوفه|اللي يعجبك|انت شوف|إنت شوف|انت قرر|أي مكان|اي مكان/;
 var ENM=[[/where to eat|restaurants?|food/gi,'اكل'],[/hotels?|hostels?|stay/gi,'فنادق'],[/cheap|budget/gi,'رخيص'],[/things to do|what to do/gi,'اعمل ايه'],[/\bin\b|\bnear\b/gi,'في'],[/dahab/gi,'دهب'],[/luxor/gi,'الاقصر'],[/aswan/gi,'اسوان'],[/cairo/gi,'القاهره'],[/alexandria/gi,'الاسكندريه'],[/siwa/gi,'سيوه'],[/hurghada/gi,'الغردقه'],[/sharm( el.sheikh)?/gi,'شرم الشيخ'],[/giza|pyramids?/gi,'الجيزة'],[/ticket|price/gi,'سعر تذكرة'],[/how (do i|to) get to/gi,'ازاي اروح']];
