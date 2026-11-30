@@ -76,13 +76,13 @@ function followUp(t,n){var city=CS.city;n=n.replace(/[؟?!.,،]/g,' ').replace(/
  if(!city||n.length>=45)return null;var ue={};try{ue=E.extract(t)}catch(e){}
  if(/(^|\s)(هناك|فيها|عندهم)(\s|$)/.test(n)&&/ازاي|اروح|اوصل|مواصلات/.test(n))return 'ازاي اروح '+city;
  if(/غطس|غوص/.test(n))return 'عايز اغطس في '+city;
- if(/فندق|فنادق|اقامه|نام|ننام|انام|سكن/.test(n))return 'عايز فنادق'+((/رخيص|قليل/.test(n)||(CS.budget&&CS.budget<3000))?' رخيصه':'')+' في '+city;
+ if(/فندق|فنادق|اقامه|نام|ننام|انام|سكن/.test(n))CS.kind='hotel';return 'عايز فنادق'+((/رخيص|قليل/.test(n)||(CS.budget&&CS.budget<3000))?' رخيصه':'')+' في '+city;
  var fw=n.match(/كشري|سمك|شعبي|فطار|كافيه|قهوه|بيتزا|كباب/);
- if(/(^|\s)(اكل|ناكل|مطعم|مطاعم|اكلات|اكلهم|ناكله|اكله)(\s|$)/.test(n)||fw)return 'عايز '+(fw?('مطعم '+fw[0]):'مطاعم')+' في '+city;
+ if(/(^|\s)(اكل|ناكل|مطعم|مطاعم|اكلات|اكلهم|ناكله|اكله)(\s|$)/.test(n)||fw)CS.kind='food';return 'عايز اكل '+(fw?fw[0]+' ':'حلو ')+'في '+city;
  if(ue.days&&!(ue.places&&ue.places.length)&&n.length<32)return 'خطط لي '+ue.days+' ايام في '+city+(CS.budget?' ميزانيتي '+CS.budget:'');
- if(ue.budget&&n.length<40&&CS.intent==='plan_trip')return 'خطط لي '+(CS.days||3)+' ايام في '+city+' ميزانيتي '+ue.budget;
+ if(ue.budget&&n.length<40&&!(ue.places&&ue.places.length))return 'خطط لي '+(CS.days||3)+' ايام في '+city+' ميزانيتي '+ue.budget;
  if(/(^|\s)(هناك|فيها|عندهم|جواها)(\s|$)/.test(n)||/فيه ايه|فيها ايه|اعمل ايه هناك/.test(n))return 'عايز اماكن حلوة في '+city;
- if(/كمان|غيرهم|حاجه تانيه|حاجات تانيه|اقتراحات تانيه|غير كده|بدائل|حاجه غير/.test(n))return 'عايز اماكن تانيه في '+city;
+ if(/كمان|غيرهم|حاجه تانيه|حاجات تانيه|اقتراحات تانيه|غير كده|بدائل|حاجه غير/.test(n))if(CS.kind==='food')return 'عايز اكل تاني في '+city;if(CS.kind==='hotel')return 'عايز فنادق تانيه في '+city;return 'عايز اماكن تانيه في '+city;
  return null}
 function ctxBlock(){var p=[];if(CS.city)p.push('المدينة: '+CS.city);if(CS.days)p.push('أيام: '+CS.days);if(CS.budget)p.push('ميزانية: '+CS.budget);if(CS.last.length)p.push('آخر أماكن اقترحتها: '+CS.last.join('، '));if(!p.length&&!HIST.length)return '';return ('\nسياق المحادثة (للفهم بس، متكررش منه ومتجيبش منه أرقام جديدة): '+p.join(' | ')+(HIST.length?'\nآخر كلام: '+HIST.slice(-6).map(function(h){return (h.role==='user'?'هو: ':'انت: ')+String(h.content).replace(/\s+/g,' ').slice(0,90)}).join(' / '):'')).slice(0,700)}
 var PREV='',LASTCLAR=false,DELEG=/اختار|اختارلنا|اختارلي|على ذوقك|علي ذوقك|سيبها عليك|سيبهالك|اي حاجة|أي حاجة|اى حاجة|اي حاجه|مش فارق|مش فرق|ملهاش فرق|اللي تشوفه|اللي يعجبك|انت شوف|إنت شوف|انت قرر|أي مكان|اي مكان/;
@@ -92,7 +92,7 @@ async function send(t){try{await send0(t)}catch(e){add('حصل خطأ، جرب �
 async function send0(t){t=t.trim();if(!t)return;var tRaw0=t;t=enFix(t);add(t,'u');q.value='';var r,clar=false,t2=[],deleg=false,pre='';
  var _n0=nrm(t);var RWU='';
  if(/ابدا من جديد|نبدا من الاول|انسي اللي فات|موضوع تاني/.test(_n0)&&_n0.length<30){CS.city=null;CS.days=null;CS.budget=null;CS.last=[];PREV='';HIST.length=0;try{st=E.newState();window.__st=st}catch(e){}add('تمام، بدأنا من جديد. عايز تروح فين وكام يوم؟','b','reset handler: conversation state cleared (no LLM)');return}
- try{var _c=cityOf(_n0);var _ue=E.extract(t);if(/ابدا من جديد|نبدا من الاول|موضوع تاني|انسي اللي فات/.test(_n0)){CS.city=null;CS.days=null;CS.budget=null;CS.last=[]}if(_c){if(CS.city&&_c!==CS.city)CS.last=[];CS.city=_c}if(_ue.days)CS.days=_ue.days;if(_ue.budget)CS.budget=_ue.budget;var _fu=_c?null:followUp(t,_n0);if(_fu){RWU=_fu;t=_fu;_n0=nrm(t)}}catch(e){}
+ try{var _c=cityOf(_n0);var _ue=E.extract(t);if(/ابدا من جديد|نبدا من الاول|موضوع تاني|انسي اللي فات/.test(_n0)){CS.city=null;CS.days=null;CS.budget=null;CS.last=[]}if(_c){if(CS.city&&_c!==CS.city)CS.last=[];CS.city=_c}if(_ue.days)CS.days=_ue.days;if(_ue.budget)CS.budget=_ue.budget;var _fu=_c?null:followUp(t,_n0);if(!_fu&&!/كمان|غيرهم/.test(_n0))CS.kind=null;if(_fu){RWU=_fu;t=_fu;_n0=nrm(t)}}catch(e){}
  if(/^(شكرا|شكرًا|متشكر|تسلم|ميرسي|thanks|thx)/i.test(t)){add('العفو يا باشا! لو عايز حاجة تانية قولي.','b','thanks handler (no LLM)');return}
  if(/(ازاي|طريق|اوصل|اروح).*(المتحف الكبير|المتحف المصري الكبير|المتحف المصرى الكبير)/.test(t)){add('مش عندي مسار موثق للمتحف المصري الكبير في الداتا. الأحسن تدور على الموقع الرسمي أو خرايط جوجل.','b','honest no-route answer (no LLM)');return}
  if(/مصر كلها|كل مصر/.test(t)){add('أسبوع في مصر كلها ينفع، بس لازم نحدد المدن. قولي أنهي مدن تحب (مثلا القاهرة والأقصر وأسوان) وأعملك خطة لكل مدينة من داتا التطبيق.','b','multi-city ask (no LLM)');return}
