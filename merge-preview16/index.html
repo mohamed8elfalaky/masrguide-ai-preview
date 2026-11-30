@@ -105,7 +105,7 @@ async function send0(t){t=t.trim();if(!t)return;var tRaw0=t;t=enFix(t);add(t,'u'
  var needI=false,understood=RWU||'',impKind='';
  try{var _tn=nrm(t);for(var _i=0;_i<KBC.length;_i++){for(var _j=0;_j<KBC[_i][1].length;_j++){var _kw=KBC[_i][1][_j];if(_kw.length>=3&&_tn.indexOf(_kw)>=0){CTXCITY=KBC[_i][0];_i=1e9;break}}}}catch(e){}
  var imp0=impLook(t);if(imp0){understood=imp0.rw;impKind=imp0.kind;t=imp0.rw}window.impKindG=impKind;
- try{E.classify(E.extract(t).masked);needI=!imp0&&!DELEG.test(t)&&(window.__clar||window.__p<0.85||window.__ag<0.85||/[A-Za-z]{2,}/.test(t)||/هناك|فيها|كمان|طب |وبعدين|طيب/.test(t)||t.length<14)}catch(e){}
+ try{E.classify(E.extract(t).masked);needI=!imp0&&!DELEG.test(t)&&!(RWU&&(CS.kind==='food'||CS.kind==='hotel'))&&(window.__clar||window.__p<0.85||window.__ag<0.85||/[A-Za-z]{2,}/.test(t)||/هناك|فيها|كمان|طب |وبعدين|طيب/.test(t)||t.length<14)}catch(e){}
  if(needI){var itp=await interpret(t);if(itp&&itp.unclear&&(window.__clar||window.__p<0.5)){add(itp.ask,'b','comprehension: message unclear to the understanding step and the models -> short clarifying question');LASTCLAR=true;return}
   if(itp&&itp.rw){var tOld=t;E.classify(E.extract(itp.rw).masked);var c2=window.__clar,p2=window.__p;E.classify(E.extract(tOld).masked);if((window.__clar||window.__p<0.6)&&!c2&&p2>=0.6){understood=itp.rw;t=itp.rw}}}
  var hadCity=!!(st.gov||(st.plan&&st.plan.govs&&st.plan.govs.length)),UE=E.extract(t);
