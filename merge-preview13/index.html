@@ -109,7 +109,7 @@ async function send(t){t=t.trim();if(!t)return;var tRaw0=t;t=enFix(t);add(t,'u')
  if(listMode){
   var fl=[];appItems.forEach(function(x,i){fl.push('[A'+(i+1)+'] '+x)});kbRows.forEach(function(r,i){fl.push('[F'+(i+1)+'] '+(r[3]?r[3]+' / ':'')+r[2]+' | '+(TAR[r[1]]||'مكان')+' | '+(r[6]?'السعر: '+r[6]:'مفيش سعر موثق')+(r[7]?' | مواعيد: '+r[7]:'')+(r[8]?' | '+r[8].slice(0,90):''))});
   factsList=fl.join('\n').slice(0,2300);
-  var cl=[];appItems.forEach(function(x){cl.push('• '+x)});kbRows.forEach(function(r){cl.push('• '+(r[3]||r[2])+' – '+(TAR[r[1]]||'مكان')+' – '+priceAr(r[6])+(/\d/.test(r[7]||'')?' – مواعيد: '+String(r[7]).replace(/[^\d:\-–APMapm ,.]/g,' ').replace(/\s+/g,' ').trim():''))});
+  var cl=[];appItems.forEach(function(x){cl.push('• '+x)});kbRows.forEach(function(r){cl.push('• '+(r[3]||r[2])+' – '+(TAR[r[1]]||'مكان')+' – '+priceAr(r[6])+(function(){var h=String(r[7]||'').match(/\d{1,2}(?::\d\d)?\s?(?:AM|PM|am|pm)?\s?[-–]\s?\d{1,2}(?::\d\d)?\s?(?:AM|PM|am|pm)?/);return h?' – مواعيد: '+h[0]:''})())});
   cleanSum=(pre?pre:'')+'ده اللي لقيته:\n'+cl.join('\n');
   var ins=style==='deleg'?'اقترح مكان واحد بس وقول ليه.':style==='bored'?'اتعاطف بكلمة وقترح 2 أو 3 حاجات وسؤال واحد.':'جاوب على السؤال ده بس.';
   var msg2=(t+' ['+ins+' بالمصري في 4 سطور. من FACTS بس، ترجم واختصر، وحط رمز المكان زي [A1] أو [F2]. لو مش موجود قول مش متأكد.]').slice(0,399);
