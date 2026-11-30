@@ -1,0 +1,113 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>MasrGuide AI - دمج الموديلات (تجريبي)</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#f6efe3;color:#3b2a1a;display:flex;flex-direction:column;height:100dvh}
+header{background:#6b4423;color:#fff;padding:10px 14px}header b{font-size:17px}header div{font-size:12px;opacity:.9;margin-top:3px;line-height:1.5}
+.warn{background:#fff3cd;color:#664d03;font-size:12px;padding:6px 12px;border-bottom:1px solid #e6d28a;line-height:1.5}
+#log{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+.m{max-width:92%;padding:10px 12px;border-radius:14px;white-space:pre-wrap;line-height:1.7;font-size:15px;word-break:break-word}
+.u{align-self:flex-start;background:#d9b66b;color:#2b1d0e}.b{align-self:flex-end;background:#fff;border:1px solid #e3d6bd}
+.meta{font-size:11px;color:#8a7a62;margin-top:6px;direction:ltr;text-align:left}
+#chips{display:flex;gap:6px;flex-wrap:wrap;padding:0 12px 6px}#chips button{border:1px solid #c9a96a;background:#fff;border-radius:16px;padding:6px 10px;font-size:13px;color:#6b4423}
+form{display:flex;gap:8px;padding:10px;background:#fff;border-top:1px solid #e3d6bd}input{flex:1;font-size:16px;padding:10px 12px;border:1px solid #cdbb98;border-radius:20px;outline:none;direction:auto}
+form button{background:#6b4423;color:#fff;border:0;border-radius:20px;padding:0 18px;font-size:15px}
+</style></head><body>
+<header><b>مصر جايد – v11: فهم ← استرجاع ← رد</b><div>تجريبي: LLM مجاني بيفهم رسالتك الأول (عامية/غلط إملائي/لهجات) وبيحوّلها لسؤال واضح للموديلات، وبعدين أي سؤال → بيجيب الصفوف المتعلقة (داتا التطبيق الأول، وبعدين Wikivoyage/Wikidata) → LLM مجاني بيرد بالمصري منها بس → مراجع بيتأكد من كل رقم ومكان، ولو فشل بيطلع ملخص عربي من الداتا. مش على الموقع الحقيقي.</div></header>
+<div class="warn">تجريبي: بيفهم ويخطط من داتا مصر جايد الحالية (617 مكان). الأرقام مكتوب جنبها ✓ مؤكد (من مصدر) أو ≈ تقدير أو ؟ غير مؤكد. الإقامة والطقس لسه مش متوصلين. ممكن يغلط، قولي لو لقيت غلطة.</div>
+<div id="log"></div><div id="chips"></div>
+<form id="f"><input id="q" autocomplete="off" placeholder="اكتب بالعربي أو English..."><button>إرسال</button></form>
+<script src="towns.js?v=9"></script>
+<script src="mie.js?v=8"></script>
+<script>
+(async function(){
+var log=document.getElementById('log'),q=document.getElementById('q'),chips=document.getElementById('chips');
+function add(t,c,meta){var d=document.createElement('div');d.className='m '+c;d.textContent=t;if(meta){var m=document.createElement('div');m.className='meta';m.textContent=meta;d.appendChild(m)}log.appendChild(d);log.scrollTop=log.scrollHeight}
+add('بحمّل الداتا والموديل...','b');
+var data,model;try{async function J(p,n){var t='';for(var i=0;i<n;i++){t+=(await (await fetch(p+'.'+(i<10?'0':'')+i+'.txt?v=7')).text()).replace(/\n$/,'')}return JSON.parse(t)};var r=[await J('d',9),await J('n',11),await J('v1',7),await J('uB',10),await J('uD',12),await (await fetch('v2h.json?v=1')).json()];data=r[0];model=r[1];var modelV1=r[2];var modelUB=r[3],modelUD=r[4],modelV2H=r[5]}catch(e){add('مقدرتش أحمّل الداتا: '+e,'b');return}
+fetch('kb.json?v=1').then(function(r){return r.json()}).then(function(k){KB=k}).catch(function(){});var E=new MIE.Engine(data,model),st=E.newState();window.__E=E;window.__st=st;log.innerHTML='';
+var CL=model.intent.classes;function PR(m,masked){var f=MIE.featurize(masked),mi=m.intent,C=CL.length,z=[],c,k;for(c=0;c<C;c++){z[c]=mi.b[c];var row=mi.W[c];for(k in f){var v=row[k];if(v)z[c]+=v*f[k]}}var mx=Math.max.apply(null,z),s=0;for(c=0;c<C;c++){z[c]=Math.exp(z[c]-mx);s+=z[c]}return z.map(function(x){return x/s})}
+var ENS=[[model,2],[modelUB,0.5],[modelUD,2],[modelV2H,0.5]],NM=['base','uniB','uniF','Muse v2h'],TH=0.2;
+var HI=0.5,AG=0.6,LBL={plan_trip:'تخطيط رحلة',discover:'اقتراح أماكن',budget:'ميزانية',get_there:'طريقة الوصول',food:'أكل',weather:'الجو',compare:'مقارنة بين أماكن',edit_plan:'تعديل الخطة',place_info:'معلومات عن مكان',booking:'حجز',activities:'أنشطة',greet_help:'مساعدة'};
+E.classify=function(masked){var C=CL.length,s=[],c,ws=0,ps=[];for(c=0;c<C;c++)s[c]=0;ENS.forEach(function(e){var p=PR(e[0],masked);ps.push([e[1],p]);ws+=e[1];for(c=0;c<C;c++)s[c]+=e[1]*p[c]});var b=0;for(c=1;c<C;c++)if(s[c]>s[b])b=c;var p=s[b]/ws,ag=0;ps.forEach(function(x){var m=0;for(c=1;c<C;c++)if(x[1][c]>x[1][m])m=c;if(m==b)ag+=x[0]});ag/=ws;var o=[];for(c=0;c<C;c++)o.push(c);o.sort(function(x,y){return s[y]-s[x]});window.__top=[CL[o[0]],CL[o[1]]];window.__votes=ps.map(function(x,i){var m=0,k;for(k=1;k<C;k++)if(x[1][k]>x[1][m])m=k;return NM[i]+': '+CL[m]}).join(' | ');window.__clar=(p>=TH&&(p<HI||ag<AG));window.__which='ensemble (4 models, agreement '+Math.round(ag*100)+'%) votes -> '+window.__votes;window.__p=p;window.__ag=ag;return {intent:CL[b],p:p>=TH?Math.max(p,0.35):p}};
+add('أهلا! دي نسخة v11: بفهم رسالتك الأول (LLM مجاني)، وبعدين برجع للداتا (التطبيق الأول ثم Wikivoyage/Wikidata)، وبرد بالمصري من الصفوف دي بس، ومراجع بيتأكد من الأماكن والأرقام. جرب: "عايز اكل حلو في سيوة" أو "فنادق في الاقصر" أو "انا زهقان".');
+['عندي 3000 جنيه ويومين رتبلي خروجة انا واصحابي','عايز اماكن تاريخية في الاسكندرية','قارن بين سيوة والفيوم لرحلة 3 ايام','ازاي اروح الاهرامات من الزقازيق','اكل ايه جنب الاهرامات','خلي اليوم التاني ارخص','plan 2 days in Luxor 4000 EGP'].forEach(function(t){var b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=function(){send(t)};chips.appendChild(b)});
+var WORKER_URL='https://masrguide-llm.mo-elfalaky7-622.workers.dev',HIST=[];
+function nrm(x){return String(x).replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[\u064B-\u0652]/g,'').replace(/(^|\s)ال/g,'$1').toLowerCase()}
+function covers(local,reply){var names=[],re=/^\s*(?:\d+\.|•)\s*([^–\-:\n|(]{3,60})/gm,m;while((m=re.exec(local)))names.push(nrm(m[1]).trim().split(/\s+/).slice(0,2).join(' '));if(names.length<3)return true;var rp=nrm(reply),hit=names.filter(function(n){return rp.indexOf(n)>=0}).length;return hit>=Math.ceil(names.length*0.6)}
+
+var CTXCITY=null,KB=null,KBC=(function(){var o=[];'Cairo:القاهره,قاهره,مصر القديمه,وسط البلد,الحسين,خان الخليلي;Giza:الجيزه,الهرم,الاهرامات;Alexandria:اسكندريه,الاسكندريه;Luxor:الاقصر,اقصر;Aswan:اسوان;Abu Simbel:ابو سمبل;Siwa:سيوه,سيوة,siwa;Marsa Matruh:مرسي مطروح,مطروح;El Alamein:العلمين;Hurghada:الغردقه,غردقه,hurghada;Marsa Alam:مرسي علم;El Gouna:الجونه;Sharm el-Sheikh:شرم الشيخ,شرم,sharm;Dahab:دهب,دهاب,dahab;Nuweiba:نويبع;Taba:طابا;Mount Sinai:جبل سيناء,سانت كاترين,جبل موسي;Ain Sokhna:السخنه;Port Said:بورسعيد;Ismailia:الاسماعيليه;Port Suez:السويس;Fayum:الفيوم;Minya:المنيا;Assiut:اسيوط;Sohag:سوهاج;Dendera:دندره;Edfu:ادفو;Esna:اسنا;Kom Ombo:كوم امبو;Abydos:ابيدوس;Saqqara:سقاره;Dahshur:دهشور;Memphis:ممفيس,منف;Rosetta:رشيد;Dumyat:دمياط;Mansoura:المنصوره;Tanta:طنطا;Zagazig:الزقازيق;Arish:العريش;Bahariyya:الباحريه;Farafra:الفرافره;Dakhla Oasis:الداخله;Kharga Oasis:الخارجه;Wadi El Natrun:وادي النطرون;Banha:بنها;Damanhur:دمنهور;Beni Suef:بني سويف;Port Ghalib:بورت غالب;Soma Bay:سوما باي;El Quseir:القصير;Abusir:ابو صير;New Capital:العاصمه الاداريه;Valley of the Kings:وادي الملوك;Tell Basta:تل بسطه;Mallawi:ملوي;Desouk:دسوق;Abu Kabir:ابو كبير'.split(';').forEach(function(x){var p=x.split(':');o.push([p[0],p[1].split(',').map(function(k){return nrm(k)})])});return o})();
+var KBFOOT='المصدر: Wikivoyage (CC BY-SA 3.0) و Wikidata (CC0). مش من داتا التطبيق، وأي سعر عليه علامة غير مؤكد.';
+var HOTELW=/فندق|فنادق|اقامه|إقامة|اقامة|سكن|ابيت|انام|نام |شاليه|منتجع|resort|hotel/i,FOODW=/اكل|أكل|مطعم|مطاعم|كافيه|قهوه|فطار|غدا|عشا|ياكل/i,DOW=/غطس|سفاري|نشاط|انشطه|أنشطة|اعمل|رياضه/i;
+var TAR={see:'مكان للزيارة',do:'نشاط',eat:'أكل',drink:'مشروبات',sleep:'إقامة',buy:'تسوق'};
+function kbLook(t,local,clar){if(!KB)return null;var tn=nrm(t),cities=[],i,j;
+ for(i=0;i<KBC.length;i++){for(j=0;j<KBC[i][1].length;j++){var kw=KBC[i][1][j];if(kw.length>=3&&tn.indexOf(kw)>=0){cities.push(KBC[i][0]);break}}}
+ var hotel=HOTELW.test(t),food=FOODW.test(t),doing=DOW.test(t),thin=clar||/تقصد انهي|تقصد أنهي|مش متاكد|مش متأكد|مش لاقي/.test(local),items=(local.match(/^\s*\d+\./gm)||[]).length;
+ var want=hotel?['sleep']:food?['eat','drink']:doing?['do','see']:['see','do'];
+ if(!cities.length&&/مصر كلها|كل مصر|مصر كلها/.test(tn))CTXCITY=null;if(!cities.length&&CTXCITY&&(/هناك|فيها|هنا|عندهم|عنده|هنالك/.test(t)||(t.length<16&&/^(و|طب|طيب)/.test(t.trim())||/^(والاكل|والفنادق|والاماكن|والانشطه)/.test(tn))))cities=[CTXCITY];
+ var pool=KB.filter(function(r){return cities.indexOf(r[0])>=0&&want.indexOf(r[1])>=0});
+ var named=null;if(!cities.length){var cands=KB.filter(function(r){var a=nrm(r[3]||'');return a.length>=4&&tn.indexOf(a)>=0});if(cands.length){named=cands.slice(0,3);pool=named}}
+ if(!pool.length)return null;
+ var ln=nrm(local),ack=cities.some(function(c){var e=KBC.filter(function(x){return x[0]===c})[0];return e&&e[1].some(function(k){return ln.indexOf(k)>=0})});if(!(hotel||thin||items<5||named||(cities.length&&!ack)))return null;
+ pool=pool.slice().sort(function(a,b){return (b[6]?2:0)+(b[8]?1:0)+(b[9]==='v'?1:0)-((a[6]?2:0)+(a[8]?1:0)+(a[9]==='v'?1:0))});
+ var seen={},rows=[];pool.forEach(function(r){var k=nrm(r[2]);if(!seen[k]&&rows.length<5){seen[k]=1;rows.push(r)}});
+ var lines=rows.map(function(r){var nm=r[3]?(r[3]+' ('+r[2]+')'):r[2];var pr=r[6]?('السعر: '+r[6]+' (Wikivoyage، غير مؤكد)'):'مفيش سعر موثّق';return '• '+nm+' – '+(TAR[r[1]]||'مكان')+' – '+pr+(r[8]?' – '+r[8].slice(0,110):'')});
+ var cn=cities.length?cities.slice(0,2).join('، '):rows[0][0];
+ CTXCITY=cities[0]||CTXCITY;return {rows:rows,text:'📚 مش في داتا التطبيق. من مصادر مفتوحة ('+cn+'):\n'+lines.join('\n'),n:rows.length,thin:(thin||items<2||(cities.length&&!ack)),hotel:hotel,cityN:cn}}
+var LLM_CHAIN=['@cf/mistralai/mistral-small-3.1-24b-instruct','@cf/openai/gpt-oss-20b'];window.__llm='';
+function nums2(x){return (String(x).replace(/[٠-٩]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'.indexOf(d)}).match(/\d+(?:[.,]\d+)?/g)||[]).map(function(y){return y.replace(',','.')})}
+function verifyList(reply,facts,msg){var ids=reply.match(/\[[AF]\d+\]/g)||[];if(!ids.length)return 'no_citation';var ok=true;ids.forEach(function(i){if(facts.indexOf(i)<0)ok=false});if(!ok)return 'bad_citation';var al={};nums2(facts+' '+msg).forEach(function(n){al[n]=1});var body=reply.replace(/\[[AF]\d+\]/g,'');var bad=nums2(body).filter(function(n){return !al[n]});if(bad.length)return 'ungrounded_number';var fl=facts.toLowerCase();var lat=(body.match(/[A-Za-z]{3,}/g)||[]).filter(function(w){return fl.indexOf(w.toLowerCase())<0});if(lat.length)return 'stray_latin';return ''}
+async function askOne(model,msg,intent,missing,facts,vf,hist){try{var c=new AbortController();var tm=setTimeout(function(){c.abort()},22000);var r=await fetch(WORKER_URL+'/chat',{method:'POST',signal:c.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({message:msg,intent:intent,missing:missing,facts:facts,model:model,history:hist?HIST.slice(-4):[]})});clearTimeout(tm);var j=await r.json();if(j&&j.source==='llm'){var bad=vf?vf(j.reply):(covers(facts,j.reply)?'':'dropped_places');if(bad)return {reason:bad};return {reply:j.reply,model:model}}return {reason:(j&&j.reason)||'fail'}}catch(e){return {reason:'error'}}}
+async function askLLM(msg,intent,missing,facts,vf,hist){var tried=[];for(var i=0;i<LLM_CHAIN.length;i++){var o=await askOne(LLM_CHAIN[i],msg,intent,missing,facts,vf,hist);if(o.reply){window.__llm=LLM_CHAIN[i].split('/').pop()+(i?' (2nd model, after '+tried.join(', ')+')':'');return o.reply}tried.push(LLM_CHAIN[i].split('/').pop()+':'+o.reason);if(o.reason==='rate_limit'&&!askLLM.r){askLLM.r=1;await new Promise(function(r){setTimeout(r,11000)});var o2=await askOne(LLM_CHAIN[i],msg,intent,missing,facts,vf,hist);askLLM.r=0;if(o2.reply){window.__llm=LLM_CHAIN[i].split('/').pop()+' (after 11s rate-limit wait)';return o2.reply}}if(o.reason==='daily_cap')break}window.__llm='none ('+tried.join(', ')+')';return null}
+function priceAr(p){var m=String(p||'').match(/(?:LE|E£|EGP|£E|L\.E\.?)\s*([\d][\d,.\-–]*)/i);return m?('السعر: '+m[1]+' جنيه (Wikivoyage، غير مؤكد)'):'مفيش سعر موثّق'}
+function plain(x){return String(x).replace(/\s+/g,' ').trim()}
+var INTERP_MODEL='@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+async function interpret(t){try{var msg=('[افهم الرسالة بس وماتجاوبش. اكتب 5 سطور: النية: (تخطيط رحلة / اقتراح أماكن / أكل / إقامة / طريقة وصول / معلومات عن مكان / ميزانية / أنشطة / تعديل خطة / غير واضح) والمدينة: (أو مفيش) وأيام: وميزانية: والسؤال: (اعد صياغته بمصري واضح)] الرسالة: '+t.slice(0,110)).slice(0,399);var facts='رسالة سابقة: '+(PREV||'مفيش').slice(0,120);var o=await askOne(INTERP_MODEL,msg,'',[],facts,function(){return ''},false);if(!o.reply)return null;var rp=o.reply,g=function(k){var m=rp.match(new RegExp(k+'\\s*[:：]\\s*(.+)'));return m?m[1].trim():''};var nia=g('النية'),city=g('المدينة'),q=g('السؤال');var unclear=/غير واضح/.test(nia);var rw=q.replace(/[\[\]()]/g,'').trim();if(rw.length<4||rw.length>150||/[A-Za-z]{2,}/.test(rw))rw='';var ctxn=nrm(t+' '+(PREV||''));if(city&&!/مفيش/.test(city)&&rw&&ctxn.indexOf(nrm(city).replace(/^ال/,''))<0)rw='';window.__llm='interpret by llama-3.3-70b';return {rw:rw,unclear:unclear,ask:'مش فاهم قصدك بالظبط. تقصد أماكن تروحها، ولا أكل، ولا خطة رحلة؟ وفي أنهي مدينة؟',nia:nia}}catch(e){return null}}
+var PREV='',LASTCLAR=false,DELEG=/اختار|اختارلنا|اختارلي|على ذوقك|علي ذوقك|سيبها عليك|سيبهالك|اي حاجة|أي حاجة|اى حاجة|اي حاجه|مش فارق|مش فرق|ملهاش فرق|اللي تشوفه|اللي يعجبك|انت شوف|إنت شوف|انت قرر|أي مكان|اي مكان/;
+async function send(t){t=t.trim();if(!t)return;add(t,'u');q.value='';var r,clar=false,t2=[],deleg=false,pre='';
+ var needI=false,understood='';
+ try{E.classify(E.extract(t).masked);needI=!DELEG.test(t)&&(window.__clar||window.__p<0.85||window.__ag<0.85||/[A-Za-z]{2,}/.test(t)||/هناك|فيها|كمان|طب |وبعدين|طيب/.test(t)||t.length<14)}catch(e){}
+ if(needI){var itp=await interpret(t);if(itp&&itp.unclear&&(window.__clar||window.__p<0.5)){add(itp.ask,'b','comprehension: message unclear to the understanding step and the models -> short clarifying question');LASTCLAR=true;return}
+  if(itp&&itp.rw){var tOld=t;E.classify(E.extract(itp.rw).masked);var c2=window.__clar,p2=window.__p;E.classify(E.extract(tOld).masked);if((window.__clar||window.__p<0.6)&&!c2&&p2>=0.6){understood=itp.rw;t=itp.rw}}}
+ var hadCity=!!(st.gov||(st.plan&&st.plan.govs&&st.plan.govs.length)),UE=E.extract(t);
+ try{E.classify(E.extract(t).masked);clar=window.__clar;t2=window.__top.filter(function(x){return LBL[x]}).slice(0,2).map(function(x){return LBL[x]});
+  deleg=DELEG.test(t)&&t.length<60;
+  if(deleg||(clar&&LASTCLAR)){var base=(PREV&&!DELEG.test(PREV))?PREV:'عايز اماكن حلوة في القاهرة';var rr=E.chat(base,st);if(deleg||rr.intent==='other'){if(rr.intent==='other'){base='عايز اماكن حلوة في القاهرة';rr=E.chat(base,st)}r=rr;clar=false;pre='تمام، هختار أنا'+(PREV&&base===PREV?' على حسب كلامك اللي فات':' (افتراضي: القاهرة، تقدر تغيّره)')+':\n';t=base}else{r=rr;clar=false;pre='مش هسألك تاني، ده أقرب تخمين:\n'}}
+  else if(!clar)r=E.chat(t,st)}catch(e){add('حصل خطأ داخلي: '+e.message,'b');return}
+ LASTCLAR=clar;if(!clar&&!deleg&&!pre)PREV=t;
+ var intent=clar?window.__top[0]:r.intent;if(!clar&&intent==='other'&&/زهقان|زهقت|ملل|مليت|مفيش حاجة اعملها|bored/i.test(t)){intent='discover'}var bored=!clar&&intent==='discover'&&r.intent==='other';var local=clar?('مش متأكد قصدك إيه بالظبط'+(t2.length?' (ممكن '+t2.join(' ولا ')+'؟)':'')+'. قولي: أي مدينة؟ وكام يوم؟ وميزانيتك كام؟'):(pre+r.reply);
+ var meta=(clar?'clarifying question · agreement too low to guess ('+Math.round(window.__p*100)+'%)':'intent: '+r.intent+' ('+Math.round((window.__p||r.p)*100)+'%)')+' · '+window.__which;
+ var vm=(!clar&&r.verification)?(' | verification: '+(r.verification.ok?'ok':'issues '+r.verification.issues.join(','))+' ('+r.verification.checked+' checked)'):'';
+ var style=deleg?'deleg':'';if(bored){var bq=(PREV&&!DELEG.test(PREV))?PREV:'عايز اماكن حلوة في القاهرة';try{var bb=E.chat(bq,st);local=bb.reply;intent='discover';style='bored'}catch(e){}}
+ var appLocal=local;var kb=null;var ROUTEW=/ازاي اروح|ازاي اوصل|طريقه الوصول|مواصلات|اوصل ل|اوصل ازاي|قطر|اتوبيس|طياره/;var isRoute=ROUTEW.test(nrm(t));var TICKW=/كام تذكر|بكام|سعر تذكر|تذكره|تذاكر|سعر الدخول/;var isTick=TICKW.test(nrm(t))||/كام.*(دخول|تذكر)/.test(t);
+ if(isTick&&!isRoute){var po=t.replace(/كام|بكام|سعر|تذكره|تذكرة|تذاكر|الدخول|دخول|ال?هرم\b/g,function(m){return /هرم/.test(m)?'الاهرامات':' '}).trim();try{var tt=E.chat('معلومات عن '+po,st);var tl=String(tt.reply||'').split('\n').filter(function(x){return /جنيه/.test(x)}).slice(0,3);if(tl.length){local='سعر الدخول من داتا التطبيق:\n'+tl.join('\n');intent='place_info';style='tick'}}catch(e){}}
+ if(!isRoute&&style!=='tick'){try{kb=kbLook(t,local,clar)}catch(e){}}
+ if(kb){if(kb.thin&&!kb.hotel)local=kb.text;else local=local+'\n\n'+kb.text;if(intent==='other'||!intent)intent='discover'}
+ var notes=[];if(!clar&&r&&!kb){var ue=UE,userCity=(ue.govs&&ue.govs.length)||(ue.cities&&ue.cities.length)||(ue.places&&ue.places.length);if(['plan_trip','discover','food','activities'].indexOf(intent)>=0&&!userCity&&hadCity&&!pre&&!bored)notes.push('افترضت إننا لسه في نفس المدينة اللي كنا بنتكلم عنها. قولي لو عايز مدينة تانية.');var pm=String(r.reply).match(/خطة (\d+) يوم/);if(intent==='plan_trip'&&ue.days&&pm&&+pm[1]!==ue.days)notes.push('انت طلبت '+ue.days+' يوم، والخطة اللي قدرت أطلعها من داتا التطبيق '+pm[1]+' يوم بس.')}
+
+ var out=null,outMode='';var boredOut='';
+ var appItems=(String(appLocal).match(/^\s*\d+\.\s*.+$/gm)||[]).slice(0,6).map(function(x){return plain(x.replace(/^\s*\d+\.\s*/,''))});
+ var kbRows=(kb&&kb.rows)?kb.rows.slice(0,5):[];
+ var listMode=['discover','food','activities','place_info'].indexOf(intent)>=0&&(appItems.length||kbRows.length)&&!(clar&&!kbRows.length);
+ if(kb&&(kb.thin||kb.hotel))appItems=[];if(style==='tick'){appItems=[];listMode=false}
+ var factsList='',cleanSum='';
+ if(listMode){
+  var fl=[];appItems.forEach(function(x,i){fl.push('[A'+(i+1)+'] '+x)});kbRows.forEach(function(r,i){fl.push('[F'+(i+1)+'] '+(r[3]?r[3]+' / ':'')+r[2]+' | '+(TAR[r[1]]||'مكان')+' | '+(r[6]?'السعر: '+r[6]:'مفيش سعر موثق')+(r[7]?' | مواعيد: '+r[7]:'')+(r[8]?' | '+r[8].slice(0,90):''))});
+  factsList=fl.join('\n').slice(0,2300);
+  var cl=[];appItems.forEach(function(x){cl.push('• '+x)});kbRows.forEach(function(r){cl.push('• '+(r[3]||r[2])+' – '+(TAR[r[1]]||'مكان')+' – '+priceAr(r[6]))});
+  cleanSum=(pre?pre:'')+'ده اللي لقيته:\n'+cl.join('\n');
+  var ins=style==='deleg'?'اقترح مكان واحد بس وقول ليه.':style==='bored'?'اتعاطف بكلمة وقترح 2 أو 3 حاجات وسؤال واحد.':'جاوب على السؤال ده بس.';
+  var msg2=(t+' ['+ins+' بالمصري في 4 سطور. من FACTS بس، ترجم واختصر، وحط رمز المكان زي [A1] أو [F2]. لو مش موجود قول مش متأكد.]').slice(0,399);
+  if(style==='bored'){boredOut='يا ساتر، الزهق ده ليه علاج! 😄 جرب واحد من دول:\n'+appItems.slice(0,3).map(function(x){return '• '+x}).join('\n')+'\nتحب أي نوع: تاريخ، بحر، ولا أكل؟'}
+  else{window.__llm='';out=await askLLM(msg2,intent,[],factsList,function(rp){return verifyList(rp,factsList,t)},false);outMode='RAG list'}
+  if(out)out=out.replace(/\s*\[[AF]\d+\]/g,'').replace(/\*\*/g,'');
+ }else if(intent&&intent!=='other'&&plain(local).length<1800){var miss=[];if(clar||bored)miss=['أي مدينة','مين معاك','إمتى','ميزانيتك كام'];else if(['discover','plan_trip','food','activities'].indexOf(intent)>=0){if(!/صحاب|شباب|عيلة|أسرة|اسرة|لوحدي|خطيب|مراتي|جوزي|أهلي|اهلي|اولاد|أولاد/.test(t))miss.push('مين معاك');if(!/\d|ميزاني|جنيه|رخيص/.test(t))miss.push('ميزانيتك كام');if(intent==='plan_trip'&&!/يوم|ايام|أيام/.test(t))miss.push('كام يوم')}if(pre)miss=[];window.__llm='';out=await askLLM(t,intent,miss,clar?'':plain(local),null,true);outMode='LLM rephrase'}
+ var foot=(kbRows.length?'\n\n📚 '+KBFOOT:'')+(notes.length?'\n\n🔎 '+notes.join(' '):'');
+ var mt=meta+vm+(understood?' · understood as: «'+understood+'»':'')+(kbRows.length?' · open data: '+kbRows.length+' rows ('+kb.cityN+')':'')+(notes.length?' · review: '+notes.length+' note(s)':'');
+ if(out){HIST.push({role:'user',content:t},{role:'assistant',content:out});add((pre&&!listMode?pre:'')+out+foot,'b',mt+' · reply: '+outMode+' by '+window.__llm+' (verified against retrieved facts)')}
+ else if(style==='tick'){add(local+'\n\n(لو عايز سعر مكان تاني قولي اسمه.)','b',mt+' · reply: ticket prices pulled from app data lines (no LLM)')}
+ else if(boredOut){add(boredOut+foot,'b',mt+' · reply: bored template from app data (no LLM)')}
+ else if(listMode){HIST.push({role:'user',content:t},{role:'assistant',content:cleanSum.slice(0,300)});add(cleanSum+foot,'b',mt+' · reply: clean Arabic summary from facts (LLM: '+(window.__llm||'n/a')+')')}
+ else{HIST.push({role:'user',content:t},{role:'assistant',content:plain(local).slice(0,300)});add(local+foot,'b',mt+' · reply: local engine (LLM: '+(window.__llm||'not used')+')')}}
+document.getElementById('f').onsubmit=function(e){e.preventDefault();send(q.value)};
+})();
+</script></body></html>
