@@ -49,7 +49,7 @@ export default {
     arr.push(now); hits.set(ip, arr);
     const today = new Date().toISOString().slice(0, 10);
     if (day !== today) { day = today; dayCount = 0; }
-    if (dayCount >= DAILY_CAP) return json({ source: 'fallback', reason: 'daily_cap' }, 200, origin);
+    if (dayCount >= DAILY_CAP && !env.GROQ_KEY) return json({ source: 'fallback', reason: 'daily_cap' }, 200, origin);
 
     const raw = await req.text();
     if (raw.length > MAX_BODY) return json({ error: 'too large' }, 413, origin);
@@ -66,7 +66,7 @@ export default {
       { role: 'user', content: 'رسالة المستخدم: ' + message + '\nINTENT: ' + String(b.intent || '').slice(0, 30) + '\nSLOTS_MISSING: ' + (missing || 'مفيش') + '\nFACTS:\n' + (facts || 'مفيش') }
     ];
     try {
-      dayCount++;
+      dayCount++; if(env.GROQ_KEY)return groqFallback2(env,messages,facts,message,origin);
       const model = ALLOWED_MODELS.includes(b.model) ? b.model : MODEL;
       const out = await env.AI.run(model, { messages, max_tokens: 400, temperature: 0.5 });
       const reply = String((out && (out.response || out.result || (out.choices && out.choices[0] && out.choices[0].message && out.choices[0].message.content))) || '').trim();
@@ -79,7 +79,8 @@ export default {
       if (latin.length) return json({ source: 'fallback', reason: 'stray_latin' }, 200, origin);
       return json({ reply, source: 'llm', model }, 200, origin);
     } catch (e) {
-      return json({ source: 'fallback', reason: 'ai_error' }, 200, origin); // quota out or model error
+      if (env.GROQ_KEY) return groqFallback(env, messages, facts, message, origin); return json({ source: 'fallback', reason: 'ai_error' }, 200, origin); // quota out or model error
     }
   }
 };
+async function groqFallback(env,messages,facts,message,origin){try{const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+env.GROQ_KEY},body:JSON.stringify({model:'qwen/qwen3.8-27b',messages:messages,max_tokens:500,temperature:0.5})});if(!r.ok)return json({source:'fallback',reason:'groq_'+r.status},200,origin);const j=await r.json();const reply=String(j.choices[0].message.content||'').trim();if(!reply)return json({source:'fallback',reason:'empty_model'},200,origin);const allowed=new Set(nums(facts+' '+message));if(nums(reply).filter(n=>!allowed.has(n)).length)return json({source:'fallback',reason:'ungrounded_number'},200,origin);return json({reply:reply,source:'llm',model:'groq'},200,origin);}catch(e){return json({source:'fallback',reason:'ai_error'},200,origin);}} async function groqFallback2(env,messages,facts,message,origin){for(const m of ['openai/gpt-oss-120b','qwen/qwen3.8-27b']){try{const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+env.GROQ_KEY},body:JSON.stringify({model:m,messages:messages,max_tokens:500,temperature:0.5})});if(!r.ok)continue;const j=await r.json();const reply=String(j.choices[0].message.content||'').trim();if(!reply)continue;const fm=facts+' '+message;const allowed=new Set(nums(fm));if(nums(reply).filter(n=>!allowed.has(n)).length)continue;if((reply.match(/[A-Za-z]{2,}/g)||[]).some(w=>!fm.includes(w)))continue;return json({reply:reply,source:'llm',model:'groq:'+m},200,origin);}catch(e){}}return json({source:'fallback',reason:'groq_all_failed'},200,origin);}
