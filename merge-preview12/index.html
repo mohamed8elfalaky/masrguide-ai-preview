@@ -42,17 +42,17 @@ var TAR={see:'مكان للزيارة',do:'نشاط',eat:'أكل',drink:'مشر�
 function kbLook(t,local,clar){if(!KB)return null;var tn=nrm(t),cities=[],i,j;
  for(i=0;i<KBC.length;i++){for(j=0;j<KBC[i][1].length;j++){var kw=KBC[i][1][j];if(kw.length>=3&&tn.indexOf(kw)>=0){cities.push(KBC[i][0]);break}}}
  var hotel=HOTELW.test(t),food=FOODW.test(t),doing=DOW.test(t),thin=clar||/تقصد انهي|تقصد أنهي|مش متاكد|مش متأكد|مش لاقي/.test(local),items=(local.match(/^\s*\d+\./gm)||[]).length;
- var want=hotel?['sleep']:food?['eat','drink']:doing?['do','see']:['see','do'];
+ var shop=/اشتري|هدايا|سوفنير|تسوق|اسواق|سوق/.test(t),night=/سهر|بالليل|سهره/.test(t)&&!food;var dive=/غطس|غوص/.test(t);var forced=hotel||food||shop||night||dive;var want=hotel?['sleep']:food?['eat','drink']:shop?['buy','see']:night?['drink','do']:dive?['do']:doing?['do','see']:['see','do'];
  if(!cities.length&&/مصر كلها|كل مصر|مصر كلها/.test(tn))CTXCITY=null;if(!cities.length&&CTXCITY&&(/هناك|فيها|هنا|عندهم|عنده|هنالك/.test(t)||(t.length<16&&/^(و|طب|طيب)/.test(t.trim())||/^(والاكل|والفنادق|والاماكن|والانشطه)/.test(tn))))cities=[CTXCITY];
  var pool=KB.filter(function(r){return cities.indexOf(r[0])>=0&&want.indexOf(r[1])>=0});
  var named=null;if(!cities.length){var cands=KB.filter(function(r){var a=nrm(r[3]||'');return a.length>=4&&tn.indexOf(a)>=0});if(cands.length){named=cands.slice(0,3);pool=named}}
  if(!pool.length)return null;
- var ln=nrm(local),ack=cities.some(function(c){var e=KBC.filter(function(x){return x[0]===c})[0];return e&&e[1].some(function(k){return ln.indexOf(k)>=0})});if(!(hotel||thin||items<5||named||(cities.length&&!ack)))return null;
+ var ln=nrm(local),ack=cities.some(function(c){var e=KBC.filter(function(x){return x[0]===c})[0];return e&&e[1].some(function(k){return ln.indexOf(k)>=0})});if(!(forced||thin||items<5||named||(cities.length&&!ack)))return null;
  pool=pool.slice().sort(function(a,b){return (b[6]?2:0)+(b[8]?1:0)+(b[9]==='v'?1:0)-((a[6]?2:0)+(a[8]?1:0)+(a[9]==='v'?1:0))});
  var seen={},rows=[];pool.forEach(function(r){var k=nrm(r[2]);if(!seen[k]&&rows.length<5){seen[k]=1;rows.push(r)}});
  var lines=rows.map(function(r){var nm=r[3]?(r[3]+' ('+r[2]+')'):r[2];var pr=r[6]?('السعر: '+r[6]+' (Wikivoyage، غير مؤكد)'):'مفيش سعر موثّق';return '• '+nm+' – '+(TAR[r[1]]||'مكان')+' – '+pr+(r[8]?' – '+r[8].slice(0,110):'')});
  var cn=cities.length?cities.slice(0,2).join('، '):rows[0][0];
- CTXCITY=cities[0]||CTXCITY;return {rows:rows,text:'📚 مش في داتا التطبيق. من مصادر مفتوحة ('+cn+'):\n'+lines.join('\n'),n:rows.length,thin:(thin||items<2||(cities.length&&!ack)),hotel:hotel,cityN:cn}}
+ CTXCITY=cities[0]||CTXCITY;return {rows:rows,text:'📚 مش في داتا التطبيق. من مصادر مفتوحة ('+cn+'):\n'+lines.join('\n'),n:rows.length,thin:(thin||items<2||(cities.length&&!ack)),hotel:hotel||forced,cityN:cn}}
 var LLM_CHAIN=['@cf/mistralai/mistral-small-3.1-24b-instruct','@cf/openai/gpt-oss-20b'];window.__llm='';
 function nums2(x){return (String(x).replace(/[٠-٩]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'.indexOf(d)}).match(/\d+(?:[.,]\d+)?/g)||[]).map(function(y){return y.replace(',','.')})}
 function verifyList(reply,facts,msg){var ids=reply.match(/\[[AF]\d+\]/g)||[];if(!ids.length)return 'no_citation';var ok=true;ids.forEach(function(i){if(facts.indexOf(i)<0)ok=false});if(!ok)return 'bad_citation';var al={};nums2(facts+' '+msg).forEach(function(n){al[n]=1});var body=reply.replace(/\[[AF]\d+\]/g,'');var bad=nums2(body).filter(function(n){return !al[n]});if(bad.length)return 'ungrounded_number';var CW=/مجاني|مجانا|مجانية|ببلاش|24 ساعة|اشهر|أشهر|اقدم|أقدم|الأفضل|احسن|أحسن/g;var cws=body.match(CW)||[];for(var ci=0;ci<cws.length;ci++){if((facts+' '+msg).indexOf(cws[ci])<0)return 'unsupported_claim'}var fl=facts.toLowerCase();var lat=(body.match(/[A-Za-z]{3,}/g)||[]).filter(function(w){return fl.indexOf(w.toLowerCase())<0});if(lat.length)return 'stray_latin';return ''}
