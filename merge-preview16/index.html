@@ -91,6 +91,7 @@ function enFix(t){if(!/[A-Za-z]{3,}/.test(t)||(t.match(/[\u0600-\u06FF]/g)||[]).
 async function send(t){try{await send0(t)}catch(e){add('حصل خطأ، جرب تكتب السؤال بشكل تاني.','b','internal error: '+e.message)}}
 async function send0(t){t=t.trim();if(!t)return;var tRaw0=t;t=enFix(t);add(t,'u');q.value='';var r,clar=false,t2=[],deleg=false,pre='';
  var _n0=nrm(t);var RWU='';
+ if(/ابدا من جديد|نبدا من الاول|انسي اللي فات|موضوع تاني/.test(_n0)&&_n0.length<30){CS.city=null;CS.days=null;CS.budget=null;CS.last=[];PREV='';HIST.length=0;try{st=E.newState();window.__st=st}catch(e){}add('تمام، بدأنا من جديد. عايز تروح فين وكام يوم؟','b','reset handler: conversation state cleared (no LLM)');return}
  try{var _c=cityOf(_n0);var _ue=E.extract(t);if(/ابدا من جديد|نبدا من الاول|موضوع تاني|انسي اللي فات/.test(_n0)){CS.city=null;CS.days=null;CS.budget=null;CS.last=[]}if(_c){if(CS.city&&_c!==CS.city)CS.last=[];CS.city=_c}if(_ue.days)CS.days=_ue.days;if(_ue.budget)CS.budget=_ue.budget;var _fu=_c?null:followUp(t,_n0);if(_fu){RWU=_fu;t=_fu;_n0=nrm(t)}}catch(e){}
  if(/^(شكرا|شكرًا|متشكر|تسلم|ميرسي|thanks|thx)/i.test(t)){add('العفو يا باشا! لو عايز حاجة تانية قولي.','b','thanks handler (no LLM)');return}
  if(/(ازاي|طريق|اوصل|اروح).*(المتحف الكبير|المتحف المصري الكبير|المتحف المصرى الكبير)/.test(t)){add('مش عندي مسار موثق للمتحف المصري الكبير في الداتا. الأحسن تدور على الموقع الرسمي أو خرايط جوجل.','b','honest no-route answer (no LLM)');return}
