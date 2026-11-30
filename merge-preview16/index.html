@@ -76,9 +76,9 @@ function followUp(t,n){var city=CS.city;n=n.replace(/[؟?!.,،]/g,' ').replace(/
  if(!city||n.length>=45)return null;var ue={};try{ue=E.extract(t)}catch(e){}
  if(/(^|\s)(هناك|فيها|عندهم)(\s|$)/.test(n)&&/ازاي|اروح|اوصل|مواصلات/.test(n))return 'ازاي اروح '+city;
  if(/غطس|غوص/.test(n))return 'عايز اغطس في '+city;
- if(/فندق|فنادق|اقامه|نام|ننام|انام|سكن/.test(n)){CS.kind='hotel';setCtx(city);return 'عايز فنادق'+((/رخيص|قليل/.test(n)||(CS.budget&&CS.budget<3000))?' رخيصه':'')+' هناك';}
+ if(/فندق|فنادق|اقامه|نام|ننام|انام|سكن/.test(n)){CS.kind='hotel';setCtx(city);return /هناك/.test(n)?t:t+' هناك';}
  var fw=n.match(/كشري|سمك|شعبي|فطار|كافيه|قهوه|بيتزا|كباب/);
- if(/(^|\s)(اكل|ناكل|مطعم|مطاعم|اكلات|اكلهم|ناكله|اكله)(\s|$)/.test(n)||fw){CS.kind='food';setCtx(city);return 'عايز اكل '+(fw?fw[0]+' ':'')+'هناك';}
+ if(/(^|\s)(اكل|ناكل|مطعم|مطاعم|اكلات|اكلهم|ناكله|اكله)(\s|$)/.test(n)||fw){CS.kind='food';setCtx(city);return /هناك/.test(n)?t:t+' هناك';}
  if(ue.days&&!(ue.places&&ue.places.length)&&n.length<32)return 'خطط لي '+ue.days+' ايام في '+city+(CS.budget?' ميزانيتي '+CS.budget:'');
  if(ue.budget&&n.length<40&&!(ue.places&&ue.places.length))return 'خطط لي '+(CS.days||3)+' ايام في '+city+' ميزانيتي '+ue.budget;
  if(/(^|\s)(هناك|فيها|عندهم|جواها)(\s|$)/.test(n)||/فيه ايه|فيها ايه|اعمل ايه هناك/.test(n))return 'عايز اماكن حلوة في '+city;
